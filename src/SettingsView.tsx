@@ -414,6 +414,7 @@ export default function SettingsView({
         {screen === "about" && <section>
           <ul className="about">
             <li>データはこの端末のブラウザ内にだけ保存されます。サーバーには送信されません。</li>
+            <li>アクセス数を数えるため、Cloudflare Web Analytics を使っています。Cookieは使わず、入力したデータは送りません。</li>
             <li>ブラウザのデータ消去や端末の故障で失われることがあるため、定期的に「バックアップを保存」でバックアップしてください。</li>
             <li>バージョン {APP_VERSION}</li>
           </ul>
