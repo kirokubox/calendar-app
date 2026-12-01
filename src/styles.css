@@ -625,3 +625,6 @@ button.welcome-row { cursor: pointer; }
 .workday-settings { display: flex; flex-direction: column; gap: 8px; }
 .workday-head { margin: 12px 0 0; font-size: var(--kb-fs-s); }
 .workday-settings .weekday-chips { flex-wrap: wrap; }
+
+/* 就寝予定を過ぎたとき、記録中のながら・場所を同じ帯の右に出す（押し忘れに気づく。v1.4.0） */
+.bedtime-running { color: var(--kb-warning, #b45309); font-weight: 700; }

@@ -783,7 +783,7 @@ export default function App() {
 
       {bedtimeInfo && (
         <div className="bedtime-summary">
-          {viewMode === "week" && "今日・"}{bedtimeInfo.passed ? "就寝予定を過ぎています" : bedtimeInfo.nextPlan ? bedtimeInfo.nextPlan.ongoing ? <>{bedtimeInfo.nextPlan.title} あと{formatDuration(bedtimeInfo.nextPlan.remainingMinutes)}</> : <>次の予定まで あと{formatDuration(bedtimeInfo.nextPlan.remainingMinutes)}（{bedtimeInfo.nextPlan.title}）</> : <>就寝まで あと{formatDuration(bedtimeInfo.remainingMinutes)}</>}
+          {viewMode === "week" && "今日・"}{bedtimeInfo.passed ? <>就寝予定を過ぎています{!settings.planOnly && running.length > 0 && <span className="bedtime-running">・{running.slice(0, 2).map((n) => n.label).join("・")}{running.length > 2 ? ` ほか${running.length - 2}件` : ""} 記録中</span>}</> : bedtimeInfo.nextPlan ? bedtimeInfo.nextPlan.ongoing ? <>{bedtimeInfo.nextPlan.title} あと{formatDuration(bedtimeInfo.nextPlan.remainingMinutes)}</> : <>次の予定まで あと{formatDuration(bedtimeInfo.nextPlan.remainingMinutes)}（{bedtimeInfo.nextPlan.title}）</> : <>就寝まで あと{formatDuration(bedtimeInfo.remainingMinutes)}</>}
         </div>
       )}
       {planOnlyNext && (
