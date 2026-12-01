@@ -9,7 +9,7 @@ import { PieChart, StackedBarChart, type PieSlice } from "./ReviewCharts";
 import { availableReviewSections, hiddenReviewSections, isReviewSectionVisible } from "./reviewSections";
 import {
   DEFAULT_BAR_TARGET, barTargetId, buildBreakdown, minutesPerDay, buildDiffRows, categoryName, computeReview, formatDuration, formatPercent, formatShare,
-  detailColor, equivalentPreviousCutoff, formatSigned, parseBarTarget, parentOf, periodCutoff, periodLabel, periodOf, planOnlyReviewEvents, shiftPeriod, stackedBarSeries,
+  detailColor, equivalentPreviousCutoff, formatSigned, parentOf, periodCutoff, periodLabel, periodOf, planOnlyReviewEvents, shiftPeriod, stackedBarSeries,
   unconfirmedInPeriod, type BarTarget, type PeriodKind,
 } from "./reviewLogic";
 import type { CalendarEvent, Marker, Nagara, ParentCategory, Settings } from "./types";
@@ -85,6 +85,9 @@ export default function ReviewView({ events, nagara, markers, settings, nowLocal
 
   const nameOf = (key: string) => (key === "none" ? "主行動なし" : categoryName(key, settings));
   const visible = (key: string) => isReviewSectionVisible(settings, key);
+  const selectedParent = target.type === "parent" ? target.name : target.type === "color" ? parentOf(target.key, settings) : null;
+  // 名前の無い色は「他の色」にまとまるので、2段目には出さない
+  const parentColors = selectedParent ? COLOR_KEYS.filter((k) => parentOf(k, settings) === selectedParent && (settings.colorLabels[k] ?? "").trim() !== "") : [];
   const toggleSection = (key: string) => {
     const current = hiddenReviewSections(settings);
     const next = current.includes(key) ? current.filter((item) => item !== key) : [...current, key];
@@ -188,8 +191,8 @@ export default function ReviewView({ events, nagara, markers, settings, nowLocal
                 ]}
           </ul>
           <p className="hint">
-            {settings.planOnly ? "キャンセルしていない予定" : "実績と種別不明のイベント（予定・キャンセルは除く）"}を集計（終日は除く）。主行動が重なった時間は件数で等分し、合計は期間の長さに一致します。
-            {partialPeriod ? "現在の期間は、未来を除いて現在時刻までを集計しています。" : ""}
+            {settings.planOnly ? "予定" : "実績"}の時間です（終日は除く）。重なった時間は等分しています。
+            {partialPeriod ? "今の期間は現在時刻までです。" : ""}
           </p>
         </section>
 
@@ -217,20 +220,22 @@ export default function ReviewView({ events, nagara, markers, settings, nowLocal
 
         {visible("trend") && <section>
           <h2>{kind === "year" ? "月ごとの推移" : "日ごとの推移"}</h2>
-          <div className="inline-actions">
-            <select
-              aria-label="棒グラフの対象"
-              value={barTargetId(target)}
-              onChange={(e) => setTarget(parseBarTarget(e.target.value))}
-            >
-              <optgroup label="親カテゴリ">
-                {PARENT_CATEGORIES.map((p) => <option key={p} value={`parent:${p}`}>{p}</option>)}
-              </optgroup>
-              <optgroup label="色カテゴリ">
-                {COLOR_KEYS.map((k) => <option key={k} value={`color:${k}`}>{categoryName(k, settings)}（{parentOf(k, settings)}）</option>)}
-              </optgroup>
-              <option value="people">人がいる時間</option>
-            </select>
+          <div className="trend-target">
+            {/* 標準の選択欄をやめ、押して選ぶチップにした（v1.3.0）。1段目で大きな区分、2段目でその中の色を選ぶ */}
+            <div className="filter-chips" role="group" aria-label="棒グラフの対象">
+              {PARENT_CATEGORIES.map((p) => (
+                <button key={p} type="button" className={selectedParent === p ? "on" : ""} aria-pressed={selectedParent === p} onClick={() => setTarget({ type: "parent", name: p })}>{p}</button>
+              ))}
+              <button type="button" className={target.type === "people" ? "on" : ""} aria-pressed={target.type === "people"} onClick={() => setTarget({ type: "people" })}>人</button>
+            </div>
+            {selectedParent && parentColors.length > 1 && (
+              <div className="filter-chips sub" role="group" aria-label={`${selectedParent}の中の色`}>
+                <button type="button" className={target.type === "parent" ? "on" : ""} aria-pressed={target.type === "parent"} onClick={() => setTarget({ type: "parent", name: selectedParent })}>すべて</button>
+                {parentColors.map((k) => (
+                  <button key={k} type="button" className={barTargetId(target) === `color:${k}` ? "on" : ""} aria-pressed={barTargetId(target) === `color:${k}`} onClick={() => setTarget({ type: "color", key: k })}>{categoryName(k, settings)}</button>
+                ))}
+              </div>
+            )}
           </div>
           <StackedBarChart days={trendBars} monthly={kind === "year"} />
           <div className="stack-legend">
@@ -238,7 +243,7 @@ export default function ReviewView({ events, nagara, markers, settings, nowLocal
               <span key={s.key}><i style={{ background: s.color }} />{s.label}</span>
             ))}
           </div>
-          <p className="hint">主行動のみ（ながらは含めません）。日付をまたぐ予定は0時で分けて、それぞれの日に数えます。</p>
+          <p className="hint">主行動のみ。日をまたぐ予定は0時で分けて数えます。</p>
         </section>}
 
         {visible("nagara") && <section>
@@ -276,10 +281,7 @@ export default function ReviewView({ events, nagara, markers, settings, nowLocal
             </div>
           )}
           <h3>ながら側から見る</h3>
-          <p className="hint">
-            主行動＝タイトルがラベルと同じ実績。流れに含む＝「A→B」「A▶B」「A/B」のタイトルの一部にラベルが出てくる実績の長さ（そのうちどれだけかは分かりません）。
-            ながら＝ながらの時間から、その2つに重なる区間を除いた時間。
-          </p>
+          <p className="hint">主行動＝タイトルが同じ実績。流れに含む＝「A→B」などタイトルの一部にある実績。ながら＝それ以外の時間。</p>
           {stats.sideBySide.length === 0 ? <p className="hint">なし</p> : (
             <div className="table-scroll">
               <table className="data-table">
@@ -297,7 +299,7 @@ export default function ReviewView({ events, nagara, markers, settings, nowLocal
         {visible("place") && <section>
           <h2>場所</h2>
           <h3>場所の大分類ごとの時間</h3>
-          <p className="hint">イベントの入力で選んだ大分類でまとめます。場所が複数でも大分類が1つなら、その大分類だけに入ります。大分類を選んでいない場所は「未分類」です（家・職場・電車・徒歩などは自動）。</p>
+          <p className="hint">入力で選んだ大分類でまとめます（家・職場・移動は自動）。</p>
           {stats.placeKindTotals.length === 0 ? <p className="hint">この期間の場所はありません。</p> : (
             <div className="table-scroll">
               <table className="data-table">
@@ -316,7 +318,7 @@ export default function ReviewView({ events, nagara, markers, settings, nowLocal
           )}
           <h3>場所・移動ごとの時間</h3>
           {routineFilter}
-          <p className="hint">その場所だけ＝場所が1つのイベントと場所セッション。複数のうち＝場所を複数持つイベントの長さ（内訳は分からないので、足し合わせません）。</p>
+          <p className="hint">その場所だけ＝場所が1つの記録。複数のうち＝場所が複数ある記録（足し合わせません）。</p>
           {topPlaces.length === 0 ? <p className="hint">この条件の場所はありません。</p> : (
             <div className="table-scroll">
               <table className="data-table">
@@ -338,7 +340,7 @@ export default function ReviewView({ events, nagara, markers, settings, nowLocal
 
         {visible("travel") && <section>
           <h2>移動（マーカーの組）</h2>
-          <p className="hint">対応する始まりと終わりが6時間以内のときだけ数えます。時間構成には含めません。ふだん（直近90日の真ん中の長さ）の1.5倍を超えた回は「寄り道あり」として分けます。</p>
+          <p className="hint">始まりと終わりが6時間以内の組だけ数えます。ふだんの1.5倍を超えた回は「寄り道あり」です。</p>
           <div className="table-scroll"><table className="data-table"><thead><tr><th>組</th><th>回数</th><th>平均</th><th>最短</th><th>最長</th><th>寄り道あり</th></tr></thead><tbody>
             {travel.map((r) => <tr key={r.key}><td><button type="button" className="person-link" onClick={() => setOpenTravel(openTravel === r.key ? null : r.key)}>{r.name}</button></td><td>{r.count}</td><td>{formatDuration(r.average)}</td><td>{formatDuration(r.shortest)}</td><td>{formatDuration(r.longest)}</td><td>{r.detourCount > 0 ? `${r.detourCount}回・平均${formatDuration(r.detourAverage)}` : "—"}</td></tr>)}
           </tbody></table></div>
@@ -350,7 +352,7 @@ export default function ReviewView({ events, nagara, markers, settings, nowLocal
         {visible("people") && <section>
           <h2>人</h2>
           {routineFilter}
-          <p className="hint">{settings.planOnly ? "予定" : "実績"}のうち、人を入れた記録を人ごとにまとめます。2人以上いる記録は、それぞれの人に同じ時間が入ります（足し合わせると実際より長くなります）。最後の日は、期間に関係なく今日までの記録から出します。名前を押すと、その人との記録を検索で開きます。</p>
+          <p className="hint">人を入れた{settings.planOnly ? "予定" : "実績"}を人ごとにまとめます。名前を押すと、その人との記録を開きます。</p>
           {topPeople.length === 0 ? <p className="hint">この条件に、人を入れた記録はありません。</p> : (
             <div className="table-scroll">
               <table className="data-table">

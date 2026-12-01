@@ -160,9 +160,11 @@ export function markerCandidates(fixed: string[], markers: Marker[], historyCoun
 }
 
 /** 今日の通勤マーカーから、次に記録する候補を1つ返す。休日・帰宅後は候補なし。 */
-export function nextCommuteMarker(markers: Marker[], todayKey: string): string | null {
+export function nextCommuteMarker(markers: Marker[], todayKey: string, isOff?: (dayKey: string) => boolean): string | null {
   const todayCommute = sortMarkers(markers.filter((m) => datePart(m.at) === todayKey && (COMMUTE_MARKERS as readonly string[]).includes(canonicalMarkerLabel(m.label))));
   if (todayCommute.length === 0) {
+    // 休みの日の判定は設定「仕事と休み」に合わせる（v1.3.0）。渡されなければ土日・祝日
+    if (isOff) return isOff(todayKey) ? null : COMMUTE_MARKERS[0];
     const day = new Date(`${todayKey}T00:00:00`).getDay();
     return day === 0 || day === 6 || isHoliday(todayKey) ? null : COMMUTE_MARKERS[0];
   }

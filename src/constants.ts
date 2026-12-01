@@ -1,6 +1,6 @@
 import type { ParentCategory, PlaceKind, Settings } from "./types.js";
 
-export const APP_VERSION = "1.2.1";
+export const APP_VERSION = "1.3.0";
 export const BACKUP_APP_NAME = "calendar-app";
 export const PHOTO_MAX_EDGE = 1200;
 export const THUMB_MAX_EDGE = 360;
@@ -61,8 +61,8 @@ export const PARENT_COLORS: Record<string, string> = {
 
 export const DB_SCHEMA_VERSION = 2;
 
-/** ながらの固定候補（履歴候補・自由入力と併用） */
-export const FIXED_NAGARA = ["YouTube", "音楽", "Spoon", "アニメ"];
+/** ながらの固定候補（履歴候補・自由入力と併用）。v1.3.0で一般の言葉に（以前は YouTube・音楽・Spoon・アニメ。使った名前は履歴から出る） */
+export const FIXED_NAGARA = ["動画", "音楽", "ラジオ"];
 /** 場所の固定候補（履歴候補・自由入力と併用）。v0.7.0から「大分類＞詳しい名前」の形 */
 export const FIXED_PLACES = ["家", "職場", "移動＞電車", "移動＞徒歩"];
 /** 場所の大分類と詳しい名前の区切り */
@@ -86,17 +86,18 @@ export function defaultSettings(): Settings {
     lastItems: [],
     planOnly: false,
     categoryParents: defaultCategoryParents(),
+    // 初めて開いた人の色の名前（v1.3.0で一般の名前に。保存済みの名前は migrateSettings で上書きされるので、使っている人は変わらない）
     colorLabels: {
       default: "趣味・遊び",
       "1": "睡眠",
-      "2": "友達",
+      "2": "人と過ごす",
       "3": "生活",
       "4": "",
-      "5": "彼女・マチアプ",
+      "5": "",
       "6": "",
       "7": "",
       "8": "",
-      "9": "発信・開発",
+      "9": "学び・作業",
       "10": "",
       "11": "仕事",
     },

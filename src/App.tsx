@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { isOffDay } from "./workdayLogic";
 import { COLOR_KEYS, FIXED_MARKERS, FIXED_NAGARA, HOUR_HEIGHT, LANE_WIDTH, WEEK_HOUR_HEIGHT, defaultSettings } from "./constants";
 import {
   addDays, addMinutes, addMonths, dateKeyOf, diffMinutes, formatDayLabel, formatMonthLabel, formatShortDate, formatWeekRangeLabel,
@@ -210,7 +211,7 @@ export default function App() {
   const labelsByEvent = useMemo(() => nagaraLabelMap(nagara), [nagara]);
   const running = useMemo(() => ongoingSessions(nagara), [nagara]);
   const markerLabels = useMemo(() => markerCandidates(FIXED_MARKERS, markers), [markers]);
-  const nextMarkerLabel = useMemo(() => nextCommuteMarker(markers, todayKey), [markers, todayKey]);
+  const nextMarkerLabel = useMemo(() => nextCommuteMarker(markers, todayKey, (day) => isOffDay(day, events, settings)), [markers, todayKey, events, settings]);
   // 日表示は今日を開いているとき、週表示は今日を含む週のとき（2026-11-21 本人「週表示でしか基本使ってない」）
   const showsToday = (viewMode === "day" && dayKey === todayKey) || (viewMode === "week" && weekKeys.includes(todayKey));
   const bedtimeInfo = useMemo(

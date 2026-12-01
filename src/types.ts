@@ -161,6 +161,16 @@ export interface Settings {
   planOnly?: boolean;
   /** 振り返り画面で隠す節。無い古い設定は表示モードの既定値を使う */
   hiddenReviewSections?: string[];
+  /** 仕事の曜日（0=日〜6=土）。無ければ月〜金（v1.3.0） */
+  workWeekdays?: number[];
+  /** 祝日を休みにするか。無ければ休み（v1.3.0） */
+  holidaysOff?: boolean;
+  /** 仕事の色の予定がある日を仕事の日にする（シフト勤務・不定期休み向け。v1.3.0）。無ければオフ */
+  workByPlan?: boolean;
+  /** 休みとして扱う細分類（有休など）。無ければ「休暇」（v1.3.0） */
+  leaveSubcategories?: string[];
+  /** 通勤として扱う細分類。無ければ「通勤」（v1.3.0） */
+  commuteSubcategories?: string[];
 }
 
 /** 場所の大分類。場所欄の1件は「大分類＞詳しい名前」か「大分類」だけの文字で持つ（v0.7.0〜） */

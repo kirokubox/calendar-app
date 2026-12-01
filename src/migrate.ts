@@ -1,4 +1,5 @@
 // schemaVersion 1 → 2 の移行。IndexedDBの読み込み・バックアップの復元の両方で使う純粋ロジック。
+import { cleanNames, cleanWeekdays } from "./workdayLogic.js";
 import { COLOR_KEYS, PARENT_CATEGORIES, defaultCategoryParents, defaultSettings } from "./constants.js";
 import type { CalendarEvent, LastItem, ParentCategory, Settings } from "./types.js";
 
@@ -92,6 +93,7 @@ export function migrateSettings(raw: unknown): Settings {
     planOnly: raw.planOnly === true,
     ...(Array.isArray(raw.hiddenReviewSections) && raw.hiddenReviewSections.every((key) => typeof key === "string")
       ? { hiddenReviewSections: raw.hiddenReviewSections as string[] } : {}),
+    ...workSettingsOf(raw),
   };
 }
 
@@ -113,4 +115,20 @@ export function migrateLastItems(raw: unknown): LastItem[] {
     items.push({ id: x.id, name, targetDays: normalizeTargetDays(x.targetDays) });
   }
   return items;
+}
+
+type WorkSettings = Pick<Settings, "workWeekdays" | "holidaysOff" | "workByPlan" | "leaveSubcategories" | "commuteSubcategories">;
+
+/** 仕事と休みの設定（v1.3.0）。無い・形が違う項目は入れない（＝既定のまま） */
+export function workSettingsOf(raw: Record<string, unknown>): WorkSettings {
+  const out: WorkSettings = {};
+  const weekdays = cleanWeekdays(raw.workWeekdays);
+  if (weekdays) out.workWeekdays = weekdays;
+  if (typeof raw.holidaysOff === "boolean") out.holidaysOff = raw.holidaysOff;
+  if (typeof raw.workByPlan === "boolean") out.workByPlan = raw.workByPlan;
+  const leave = cleanNames(raw.leaveSubcategories);
+  if (leave) out.leaveSubcategories = leave;
+  const commute = cleanNames(raw.commuteSubcategories);
+  if (commute) out.commuteSubcategories = commute;
+  return out;
 }

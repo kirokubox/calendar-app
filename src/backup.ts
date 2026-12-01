@@ -1,6 +1,6 @@
 import { BACKUP_APP_NAME, COLOR_IDS } from "./constants.js";
 import { isLocalDateTime } from "./dateUtils.js";
-import { migrateEvent, migrateSettings } from "./migrate.js";
+import { migrateEvent, migrateSettings, workSettingsOf } from "./migrate.js";
 import { normalizeRule } from "./recurrence.js";
 import type { BackupFile, CalendarEvent, Marker, Nagara, PlanRevision, RecurrenceRule, Settings } from "./types.js";
 
@@ -233,6 +233,7 @@ export function validateBackup(value: unknown): ValidationResult {
         lastItems: migrated.lastItems,
         planOnly: migrated.planOnly,
         ...(migrated.hiddenReviewSections !== undefined ? { hiddenReviewSections: migrated.hiddenReviewSections } : {}),
+        ...workSettingsOf(value.settings),
       },
     },
   };

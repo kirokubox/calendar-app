@@ -1,7 +1,7 @@
 import { addDays, diffMinutes, joinLocal, parseDateKey } from "./dateUtils.js";
 import { isHoliday } from "./holidays.js";
 import type { CalendarEvent, Settings } from "./types.js";
-import { colorKeyOf, parentOf } from "./reviewLogic.js";
+import { isOffDay } from "./workdayLogic.js";
 
 export interface BedtimeSummary {
   bedtime: string;
@@ -38,8 +38,8 @@ export function nextPlanInfo(events: CalendarEvent[], nowLocal: string, until: s
 export function bedtimeSummary(events: CalendarEvent[], settings: Settings, todayKey: string, nowLocal: string): BedtimeSummary | null {
   const nightKey = nowLocal.slice(11, 16) < "05:00" ? addDays(todayKey, -1) : todayKey;
   const tomorrow = addDays(nightKey, 1);
-  const leaveTomorrow = events.some((e) => e.start.slice(0, 10) === tomorrow && e.status !== "cancelled" && e.subcategory === "休暇" && parentOf(colorKeyOf(e), settings) === "仕事");
-  const time = isRestDay(tomorrow) || leaveTomorrow ? settings.holidayBedtime : settings.weekdayBedtime;
+  // 明日が休みか：仕事の曜日・祝日・休みの細分類（有休）、または仕事の予定の有無で決める（v1.3.0。設定「仕事と休み」）
+  const time = isOffDay(tomorrow, events, settings) ? settings.holidayBedtime : settings.weekdayBedtime;
   if (time === null) return null;
   const bedtime = bedtimeDateTime(nightKey, time);
   if (bedtime <= nowLocal) return { bedtime, remainingMinutes: 0, plannedMinutes: 0, passed: true, nextPlan: null };

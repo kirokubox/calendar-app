@@ -11,6 +11,8 @@ import { withThumbs } from "./photos";
 import { getAllPhotos } from "./storage";
 import LastItemsSettings from "./LastItemsSettings";
 import RecurrenceSettings from "./RecurrenceSettings";
+import WorkdaySettings from "./WorkdaySettings";
+import { workWeekdaysOf } from "./workdayLogic";
 import type { ActiveSleep, BackupFile, CalendarEvent, Marker, Nagara, ParentCategory, PlanRevision, RecurrenceRule, Settings, StartView, StoredPhoto } from "./types";
 
 interface Props {
@@ -48,13 +50,24 @@ function displayDateTime(iso: string): string {
   return `${displayDate(local.slice(0, 10))} ${timePart(local)}`;
 }
 
-type SettingScreen = "home" | "start" | "week" | "plan" | "labels" | "parents" | "bedtime" | "last" | "recurrence" | "ai" | "ics" | "google" | "backup" | "about";
+type SettingScreen = "home" | "start" | "week" | "plan" | "labels" | "parents" | "bedtime" | "work" | "last" | "recurrence" | "ai" | "ics" | "google" | "backup" | "about";
 const SCREEN_TITLE: Record<SettingScreen, string> = {
   home: "設定", start: "起動時の表示", week: "週の始まり", plan: "予定だけで使う",
-  labels: "色とカテゴリ名", parents: "親カテゴリの割り当て", bedtime: "就寝予定の時刻",
+  labels: "色とカテゴリ名", parents: "親カテゴリの割り当て", bedtime: "就寝予定の時刻", work: "仕事と休み",
   last: "前回からの日数", recurrence: "繰り返し", ai: "AI用書き出し", ics: ".icsの書き出し",
   google: "Googleの取り込み", backup: "バックアップ", about: "このアプリについて",
 };
+
+/** 設定の一覧に出す「仕事と休み」の今の値（例：月〜金、月火木金、予定で決める） */
+function workSummary(s: Settings): string {
+  if (s.workByPlan === true) return "予定で決める";
+  const days = [1, 2, 3, 4, 5, 6, 0].filter((d) => workWeekdaysOf(s).includes(d));
+  if (days.length === 0) return "なし";
+  const label = (d: number) => "日月火水木金土"[d];
+  const order = [1, 2, 3, 4, 5, 6, 0];
+  const consecutive = days.every((d, i) => i === 0 || order.indexOf(d) === order.indexOf(days[i - 1]) + 1);
+  return consecutive && days.length >= 3 ? `${label(days[0])}〜${label(days[days.length - 1])}` : days.map(label).join("");
+}
 
 function SettingRow({ label, value, onClick }: { label: string; value?: string; onClick: () => void }) {
   return <button type="button" className="setting-row" onClick={onClick}><span className="setting-row-name">{label}</span>{value && <span className="setting-row-value">{value}</span>}<Icon name="chevron-right" size={18} /></button>;
@@ -279,6 +292,7 @@ export default function SettingsView({
             <SettingRow label="色とカテゴリ名" onClick={() => setScreen("labels")} />
             <SettingRow label="親カテゴリの割り当て" onClick={() => setScreen("parents")} />
             <SettingRow label="就寝予定の時刻" value={`仕事前 ${settings.weekdayBedtime ?? "未設定"}・休日前 ${settings.holidayBedtime ?? "未設定"}`} onClick={() => setScreen("bedtime")} />
+            <SettingRow label="仕事と休み" value={workSummary(settings)} onClick={() => setScreen("work")} />
             <SettingRow label="前回からの日数の項目" onClick={() => setScreen("last")} />
             <SettingRow label="繰り返し" onClick={() => setScreen("recurrence")} />
           </section>
@@ -349,7 +363,7 @@ export default function SettingsView({
         </section>}
 
         {screen === "bedtime" && <section>
-          <p className="hint">明日が休み（土日・祝日・有休）なら休日前の時刻を使います。0:00〜4:59は前の日の夜の続きです。</p>
+          <p className="hint">明日が休み（「仕事と休み」の設定）なら休日前の時刻を使います。0:00〜4:59は前の日の夜の続きです。</p>
           <div className="bedtime-settings">
             <label><span>仕事前</span><input type="time" value={weekdayBedtime} onChange={(e) => { setWeekdayBedtime(e.target.value); setBedtimeMessage(""); }} /></label>
             <label><span>休日前</span><input type="time" value={holidayBedtime} onChange={(e) => { setHolidayBedtime(e.target.value); setBedtimeMessage(""); }} /></label>
@@ -361,6 +375,7 @@ export default function SettingsView({
           </div>
         </section>}
 
+        {screen === "work" && <WorkdaySettings key={restoreCount} settings={settings} events={events} onSaveSettings={onSaveSettings} />}
         {screen === "last" && <LastItemsSettings key={restoreCount} settings={settings} onSaveSettings={onSaveSettings} />}
 
         {screen === "recurrence" && <RecurrenceSettings

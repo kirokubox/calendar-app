@@ -1,4 +1,5 @@
 import { MOVING_PLACE, PARENT_CATEGORIES } from "./constants.js";
+import { hasCommuteSubcategory } from "./workdayLogic.js";
 import { addDays, addMinutes, datePart } from "./dateUtils.js";
 import { peopleInPeriod } from "./peopleLogic.js";
 import { parsePlace } from "./placeLogic.js";
@@ -46,7 +47,7 @@ export function yearPeople(events: CalendarEvent[], period: Period, cutoff: stri
 
 /** 週・月にも使える、仕事・通勤の除外判定。 */
 export function isRoutineEvent(event: CalendarEvent, period: Period, cutoff: string, settings: Settings): boolean {
-  return parentOf(colorKeyOf(event), settings) === "仕事" || eventSubcategories(event, period, cutoff).split("・").includes("通勤");
+  return parentOf(colorKeyOf(event), settings) === "仕事" || hasCommuteSubcategory(eventSubcategories(event, period, cutoff), settings);
 }
 
 export function isRoutinePlace(label: string): boolean {
