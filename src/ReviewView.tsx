@@ -1,11 +1,11 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { COLOR_KEYS, PARENT_CATEGORIES, PARENT_COLORS } from "./constants";
 import { formatShortDate } from "./dateUtils";
 import { displayTitle } from "./eventLogic";
 import { Icon } from "./Icon";
 import { travelPairSummaries } from "./markerLogic";
 import { monthlyTrend, yearMonths, yearPeople, yearPlaces } from "./yearLogic";
-import { PieChart, StackedBarChart, type PieSlice } from "./ReviewCharts";
+import { PieChart, StackedBarChart, StackedDetailPanel, type PieSlice } from "./ReviewCharts";
 import { availableReviewSections, hiddenReviewSections, isReviewSectionVisible } from "./reviewSections";
 import {
   DEFAULT_BAR_TARGET, barTargetId, buildBreakdown, minutesPerDay, buildDiffRows, categoryName, computeReview, formatDuration, formatPercent, formatShare,
@@ -41,6 +41,9 @@ export default function ReviewView({ events, nagara, markers, settings, nowLocal
   const [showAllPeople, setShowAllPeople] = useState(false);
   const [showAllPlaces, setShowAllPlaces] = useState(false);
   const [editingSections, setEditingSections] = useState(false);
+  // 推移グラフで押した日・月（v1.5.0）。期間や対象を切り替えたら外れるよう、そのときの条件ごと覚える
+  const [trendPick, setTrendPick] = useState<{ ctx: string; date: string } | null>(null);
+  const [nagaraPick, setNagaraPick] = useState<{ ctx: string; date: string } | null>(null);
 
   const period = useMemo(() => periodOf(kind, anchor, settings.weekStartDay), [kind, anchor, settings.weekStartDay]);
   const reviewEvents = useMemo(() => settings.planOnly ? planOnlyReviewEvents(events) : events, [events, settings.planOnly]);
@@ -64,6 +67,16 @@ export default function ReviewView({ events, nagara, markers, settings, nowLocal
       .map((n) => ({ key: n.label, label: n.label, minutes: d.byNagara[n.label] ?? 0, color: detailColor(`nagara:${n.label}`) }))
       .filter((s) => s.minutes > 0),
   })), [stats]);
+  const trendCtx = `${kind}|${period.start}|${barTargetId(target)}|${settings.planOnly ? 1 : 0}`;
+  const nagaraCtx = `${kind}|${period.start}`;
+  const trendSelected = trendPick?.ctx === trendCtx ? trendPick.date : null;
+  const nagaraTrend = useMemo(() => kind === "year" ? monthlyTrend(nagaraBars) : nagaraBars, [kind, nagaraBars]);
+  const nagaraSelected = nagaraPick?.ctx === nagaraCtx ? nagaraPick.date : null;
+  // 条件が変わったら選択を捨てる（元の対象へ戻っても、前に選んだ棒は出さない）
+  useEffect(() => setTrendPick(null), [trendCtx]);
+  useEffect(() => setNagaraPick(null), [nagaraCtx]);
+  const trendDay = trendSelected ? trendBars.find((d) => d.date === trendSelected) ?? null : null;
+  const nagaraDay = nagaraSelected ? nagaraTrend.find((d) => d.date === nagaraSelected) ?? null : null;
   const unconfirmed = useMemo(() => settings.planOnly ? [] : unconfirmedInPeriod(events, period, nowLocal), [events, period, nowLocal, settings.planOnly]);
 
   const total = breakdown.totalMinutes;
@@ -142,6 +155,12 @@ export default function ReviewView({ events, nagara, markers, settings, nowLocal
               })}</span>
               <span>{Number(m.month.slice(5))}月</span>
             </button>)}
+          </div>
+          {/* 凡例（v1.5.0。推移グラフの凡例と同じ見た目） */}
+          <div className="stack-legend year-legend">
+            {[...PARENT_CATEGORIES, "未記録" as const].map((name) => (
+              <span key={name}><i style={{ background: PARENT_COLORS[name] }} />{name === "未記録" ? unrecordedLabel : name}</span>
+            ))}
           </div>
           <p className="hint">月を押すと、その月の振り返りを開きます。未来の月には時間を入れません。</p>
         </section>}
@@ -237,13 +256,14 @@ export default function ReviewView({ events, nagara, markers, settings, nowLocal
               </div>
             )}
           </div>
-          <StackedBarChart days={trendBars} monthly={kind === "year"} />
+          <StackedBarChart days={trendBars} monthly={kind === "year"} selected={trendSelected} onSelect={(date) => setTrendPick(date ? { ctx: trendCtx, date } : null)} />
+          {trendDay && <StackedDetailPanel day={trendDay} monthly={kind === "year"} />}
           <div className="stack-legend">
             {[...new Map(trendBars.flatMap((d) => d.segments).map((s) => [s.key, s])).values()].map((s) => (
               <span key={s.key}><i style={{ background: s.color }} />{s.label}</span>
             ))}
           </div>
-          <p className="hint">主行動のみ。日をまたぐ予定は0時で分けて数えます。</p>
+          <p className="hint">主行動のみ。日をまたぐ予定は0時で分けて数えます。{kind === "year" ? "月" : "日"}を押すと、その{kind === "year" ? "月" : "日"}の内訳が出ます。</p>
         </section>}
 
         {visible("nagara") && <section>
@@ -258,7 +278,8 @@ export default function ReviewView({ events, nagara, markers, settings, nowLocal
           )}
           {stats.nagaraTotals.length > 0 && (
             <div className="nagara-trend">
-              <StackedBarChart days={kind === "year" ? monthlyTrend(nagaraBars) : nagaraBars} monthly={kind === "year"} />
+              <StackedBarChart days={nagaraTrend} monthly={kind === "year"} selected={nagaraSelected} onSelect={(date) => setNagaraPick(date ? { ctx: nagaraCtx, date } : null)} />
+              {nagaraDay && <StackedDetailPanel day={nagaraDay} monthly={kind === "year"} />}
               <div className="stack-legend">
                 {stats.nagaraTotals.map((n) => (
                   <span key={n.label}><i style={{ background: detailColor(`nagara:${n.label}`) }} />{n.label}</span>

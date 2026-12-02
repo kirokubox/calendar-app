@@ -1,9 +1,9 @@
 import { MOVING_PLACE, PARENT_CATEGORIES } from "./constants.js";
 import { hasCommuteSubcategory } from "./workdayLogic.js";
-import { addDays, addMinutes, datePart } from "./dateUtils.js";
+import { addDays, addMinutes, datePart, formatShortDate } from "./dateUtils.js";
 import { peopleInPeriod } from "./peopleLogic.js";
 import { parsePlace } from "./placeLogic.js";
-import { colorKeyOf, computeReview, eventSubcategories, isMainEvent, parentOf, reviewNagaraInterval, type Period, type ReviewStats, type StackedDay } from "./reviewLogic.js";
+import { colorKeyOf, computeReview, eventSubcategories, isMainEvent, parentOf, reviewNagaraInterval, type Period, type ReviewStats, type StackedDay, type StackedSegment } from "./reviewLogic.js";
 import type { CalendarEvent, Nagara, ParentCategory, Settings } from "./types.js";
 
 export type YearMonth = { month: string; total: number; parents: Record<ParentCategory, number>; unrecorded: number };
@@ -80,4 +80,35 @@ export function yearPlaces(stats: ReviewStats, events: CalendarEvent[], nagara: 
     .filter((p) => includeRoutine || !isRoutinePlace(p.label))
     .map((p) => ({ ...p, days: days.get(p.label)?.size ?? 0 }))
     .sort((a, b) => b.minutes + b.sharedMinutes - a.minutes - a.sharedMinutes || a.label.localeCompare(b.label, "ja"));
+}
+
+// ---------- 推移グラフを押して内訳を見る（v1.5.0） ----------
+
+export interface StackedDetail {
+  /** その日・月の合計（分） */
+  total: number;
+  /** 積み上げの色ごとの時間。多い順。0分（丸めて0分になるもの）は入れない */
+  rows: StackedSegment[];
+}
+
+/** 押した日・月の内訳。同じ区分が2つあればまとめる */
+export function stackedDetail(day: StackedDay): StackedDetail {
+  const map = new Map<string, StackedSegment>();
+  for (const s of day.segments) {
+    const old = map.get(s.key);
+    map.set(s.key, { ...s, minutes: (old?.minutes ?? 0) + s.minutes });
+  }
+  const rows = [...map.values()].filter((s) => Math.round(s.minutes) > 0).sort((a, b) => b.minutes - a.minutes || a.label.localeCompare(b.label, "ja"));
+  return { total: rows.reduce((sum, s) => sum + s.minutes, 0), rows };
+}
+
+/** 押した棒の見出し：日は「12/2(水)」、月は「11月」 */
+export function trendHeading(date: string, monthly: boolean): string {
+  return monthly ? `${Number(date.slice(5, 7))}月` : formatShortDate(date);
+}
+
+/** 目盛りの線の値：最大の半分あたりを、2時間以上なら時間単位に丸める（線はこの値の高さに引く） */
+export function gridValue(max: number): number {
+  const half = max / 2;
+  return max >= 120 ? Math.max(60, Math.round(half / 60) * 60) : Math.round(half);
 }

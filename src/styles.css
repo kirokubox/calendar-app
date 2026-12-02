@@ -628,3 +628,14 @@ button.welcome-row { cursor: pointer; }
 
 /* 就寝予定を過ぎたとき、記録中のながら・場所を同じ帯の右に出す（押し忘れに気づく。v1.4.0） */
 .bedtime-running { color: var(--kb-warning, #b45309); font-weight: 700; }
+/* v1.5.0：推移グラフを押して内訳を見る・年の帯の凡例 */
+.bars-pickable .bar-hit { cursor: pointer; outline: none; }
+.bars-pickable .bar-hit:focus-visible { stroke: var(--kb-accent, #4a6fa5); stroke-width: 1.5; }
+.bar-detail { margin: 6px 0 8px; padding: 8px 10px; border-radius: 8px; background: var(--kb-surface-2, #f5f7f8); }
+.bar-detail-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin: 0 0 4px; font-weight: 700; font-size: 0.9rem; }
+.bar-detail-total { font-variant-numeric: tabular-nums; }
+.bar-detail-rows { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; font-size: 0.82rem; }
+.bar-detail-rows li { display: flex; align-items: center; gap: 6px; font-variant-numeric: tabular-nums; }
+.bar-detail-rows i { width: 9px; height: 9px; border-radius: 2px; flex: none; }
+.bar-detail-name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.year-legend { margin-top: 8px; }
