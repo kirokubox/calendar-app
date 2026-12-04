@@ -661,9 +661,8 @@ export default function EventModal({
         {error && title.trim() !== "" && <p className="notice error" role="alert">{error}</p>}
         {saveError && <p className="notice error" role="alert">{saveError}</p>}
 
+        {editing && <div className="sheet-extra"><button type="button" className="danger-btn" onClick={handleDelete} disabled={busy}>削除</button></div>}
         <div className="sheet-actions">
-          {editing && <button type="button" className="danger-btn" onClick={handleDelete} disabled={busy}>削除</button>}
-          <span className="spacer" />
           <button type="button" className="primary-btn" onClick={handleSave} disabled={!!error || busy || photoBusy || !!askScope}>保存</button>
         </div>
         </div>

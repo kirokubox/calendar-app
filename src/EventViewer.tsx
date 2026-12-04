@@ -118,7 +118,6 @@ export default function EventViewer({ event, plan, siblings, nagaraLabels, sessi
         )}
 
         <div className="sheet-actions">
-          <span className="spacer" />
           <button type="button" className="primary-btn" onClick={onEdit}>編集</button>
         </div>
       </div>

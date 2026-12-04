@@ -174,12 +174,15 @@ export default function SessionForm({ session, range, labelSuggestions, now, def
       {error && label.trim() !== "" && <p className="notice error" role="alert">{error}</p>}
       {saveError && <p className="notice error" role="alert">{saveError}</p>}
 
+      {editing && (
+        <div className="sheet-extra">
+          {session.end === null && (
+            <button type="button" className="secondary-btn" onClick={handleEndNow} disabled={busy || label.trim() === ""}>今で終了</button>
+          )}
+          <button type="button" className="danger-btn" onClick={handleDelete} disabled={busy}>削除</button>
+        </div>
+      )}
       <div className="sheet-actions">
-        {editing && <button type="button" className="danger-btn" onClick={handleDelete} disabled={busy}>削除</button>}
-        <span className="spacer" />
-        {editing && session.end === null && (
-          <button type="button" className="secondary-btn" onClick={handleEndNow} disabled={busy || label.trim() === ""}>今で終了</button>
-        )}
         <button type="button" className="primary-btn" onClick={handleSave} disabled={!!error || busy}>保存</button>
       </div>
     </>

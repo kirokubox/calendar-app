@@ -101,9 +101,8 @@ export default function MarkerSheet({ marker, markers, candidates, onSave, onDel
         <p className="hint">時刻だけの記録です。時間は塗らず、時間構成の集計にも入りません。</p>
         {error && <p className="notice error" role="alert">{error}</p>}
         {saveError && <p className="notice error" role="alert">{saveError}</p>}
+        <div className="sheet-extra"><button type="button" className="danger-btn" onClick={handleDelete} disabled={busy}>削除</button></div>
         <div className="sheet-actions">
-          <button type="button" className="danger-btn" onClick={handleDelete} disabled={busy}>削除</button>
-          <span className="spacer" />
           <button type="button" className="primary-btn" onClick={handleSave} disabled={!!error || busy}>保存</button>
         </div>
       </div>
