@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { COLOR_HEX } from "./constants";
 import { Icon } from "./Icon";
+import DateField from "./DateField";
 import { datePart, formatShortDate, timePart } from "./dateUtils";
 import { displayTitle } from "./eventLogic";
 import { buildLastRows, lastDateLabel } from "./lastLogic";
@@ -79,11 +80,11 @@ export default function SearchView({ events, nagara, markers, settings, nowLocal
               </button>
             ))}
           </div>
-          <div className="time-row">
+          <div className="time-row search-date-row">
             <span className="row-label">期間</span>
-            <input className="date-small" type="date" value={query.from} aria-label="期間の開始日" onChange={(e) => set({ from: e.target.value })} />
+            <DateField value={query.from} onChange={(value) => set({ from: value })} ariaLabel="期間の開始日" emptyLabel="いつから" />
             〜
-            <input className="date-small" type="date" value={query.to} aria-label="期間の終了日" onChange={(e) => set({ to: e.target.value })} />
+            <DateField value={query.to} onChange={(value) => set({ to: value })} ariaLabel="期間の終了日" emptyLabel="いつまで" />
             {(query.from !== "" || query.to !== "") && <button type="button" className="text-btn small" onClick={() => set({ from: "", to: "" })}>期間を外す</button>}
           </div>
           <div className="quick-list" role="group" aria-label="種別">
@@ -131,7 +132,7 @@ export default function SearchView({ events, nagara, markers, settings, nowLocal
         ) : (
           <>
             <div className="search-summary" role="status">
-              <p><strong>{summary.count}件</strong>{summary.totalMinutes > 0 ? `・合わせて ${formatDuration(summary.totalMinutes)}` : ""}{query.from !== "" || query.to !== "" ? "（選んだ期間の中で）" : ""}</p>
+              <p><strong className="nw">{summary.count}件</strong>{summary.totalMinutes > 0 ? <>・合わせて <span className="nw">{formatDuration(summary.totalMinutes)}</span></> : ""}{query.from !== "" || query.to !== "" ? "（選んだ期間の中で）" : ""}</p>
               {summary.last ? (
                 <p>前回：{formatShortDate(datePart(summary.last.start))}（{daysAgoLabel(summary.last.daysAgo)}）</p>
               ) : summary.count > 0 ? <p>前回：まだありません（予定だけです）</p> : null}

@@ -196,7 +196,7 @@ test("書式：時間・割合・差", () => {
   assert.equal(formatDuration(2535), "42時間15分");
   assert.equal(formatDuration(10080), "168時間");
   assert.equal(formatDuration(15), "15分");
-  assert.equal(formatShare(2535, 10080), "42時間15分 / 168時間（25.1%）");
+  assert.equal(formatShare(2535, 10080), "42時間15分（25.1%）");
   assert.equal(formatSigned(65), "+1時間5分");
   assert.equal(formatSigned(-30), "−30分");
   assert.equal(formatSigned(0), "±0分");

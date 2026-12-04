@@ -64,7 +64,6 @@ export default function EventViewer({ event, plan, siblings, nagaraLabels, sessi
         <div className="sheet-head">
           <h2>記録の内容</h2>
           <div className="sheet-head-actions">
-            <button type="button" className="primary-btn small" onClick={onEdit}>編集</button>
             <button type="button" className="text-btn" onClick={onClose}>閉じる</button>
           </div>
         </div>

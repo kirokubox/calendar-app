@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { timePart } from "./dateUtils";
+import { datePart, joinLocal, timePart } from "./dateUtils";
+import DateTimeRow from "./DateTimeRow";
 import { quickCandidates } from "./eventLogic";
 import { Icon } from "./Icon";
 import type { NagaraDraft } from "./nagaraLogic";
@@ -73,25 +74,12 @@ export default function NagaraChips({ drafts, onChange, suggestions, eventStart,
       )}
       {allowTime && sel && (
         <div className="nagara-time">
-          <span className="field-label">時間を指定</span><div className="segmented" role="group" aria-label="ながらの時間"><button type="button" className={sel.start === null ? "on" : ""} aria-pressed={sel.start === null} onClick={() => update(sel.key, { start: null, end: null })}>全体</button><button type="button" className={sel.start !== null ? "on" : ""} aria-pressed={sel.start !== null} onClick={() => update(sel.key, { start: eventStart, end: eventEnd })}>時間を指定</button></div>
+          <span className="field-label">時間を指定</span><div className="segmented" role="group" aria-label="ながらの時間"><button type="button" className={sel.start === null ? "on" : ""} aria-pressed={sel.start === null} onClick={() => update(sel.key, { start: null, end: null })}>全体</button><button type="button" className={sel.start !== null ? "on" : ""} aria-pressed={sel.start !== null} onClick={() => update(sel.key, { start: eventStart, end: eventEnd })}>時間指定</button></div>
           {sel.start !== null && sel.end !== null && (
-            <div className="time-row">
-              <input
-                className="date-small"
-                type="datetime-local"
-                value={sel.start}
-                aria-label={`${sel.label}の開始`}
-                onChange={(e) => e.target.value && update(sel.key, { start: e.target.value })}
-              />
-              <span>〜</span>
-              <input
-                className="date-small"
-                type="datetime-local"
-                value={sel.end}
-                aria-label={`${sel.label}の終了`}
-                onChange={(e) => e.target.value && update(sel.key, { end: e.target.value })}
-              />
-            </div>
+            <>
+              <DateTimeRow label="開始" date={datePart(sel.start)} time={timePart(sel.start)} ariaLabelDate={`${sel.label}の開始日`} ariaLabelTime={`${sel.label}の開始時刻`} onDate={(date) => date && update(sel.key, { start: joinLocal(date, timePart(sel.start!)) })} onTime={(time) => time && update(sel.key, { start: joinLocal(datePart(sel.start!), time) })} />
+              <DateTimeRow label="終了" date={datePart(sel.end)} time={timePart(sel.end)} ariaLabelDate={`${sel.label}の終了日`} ariaLabelTime={`${sel.label}の終了時刻`} onDate={(date) => date && update(sel.key, { end: joinLocal(date, timePart(sel.end!)) })} onTime={(time) => time && update(sel.key, { end: joinLocal(datePart(sel.end!), time) })} />
+            </>
           )}
         </div>
       )}

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { addMinutes, datePart, formatShortDate, joinLocal, timePart } from "./dateUtils";
+import DateTimeRow from "./DateTimeRow";
 import { deriveEndDate, isNextDay, shiftEnd } from "./eventLogic";
 import type { Range } from "./eventLogic";
 import { validateSession } from "./nagaraLogic";
@@ -152,11 +153,7 @@ export default function SessionForm({ session, range, labelSuggestions, now, def
       </p>
 
       <div className="time-block">
-        <div className="time-row">
-          <span className="row-label">開始</span>
-          <input className="date-small" type="date" value={startDate} onChange={(e) => onStartDateChange(e.target.value)} aria-label="開始日" />
-          <input className="time-input" type="time" value={startTime} onChange={(e) => onStartTimeChange(e.target.value)} aria-label="開始時刻" />
-        </div>
+        <DateTimeRow label="開始" date={startDate} time={startTime} onDate={onStartDateChange} onTime={onStartTimeChange} ariaLabelDate="開始日" ariaLabelTime="開始時刻" />
         <div className="time-row">
           <span className="row-label">終了</span>
           <div className="segmented" role="group" aria-label="終了の入れ方">
@@ -168,12 +165,7 @@ export default function SessionForm({ session, range, labelSuggestions, now, def
           <p className="hint">終了は入れずに保存します。終わったら、画面上部の帯の「今で終了」を押します。勝手には終わりません。</p>
         ) : (
           <>
-            <div className="time-row">
-              <span className="row-label" />
-              <input className="date-small" type="date" value={endDate} onChange={(e) => { if (e.target.value) { setEndDate(e.target.value); setEndDateTouched(true); } }} aria-label="終了日" />
-              <input className="time-input" type="time" value={endTime} onChange={(e) => onEndTimeChange(e.target.value)} aria-label="終了時刻" />
-              {isNextDay(startDate, endDate) && <span className="next-day">翌日</span>}
-            </div>
+            <DateTimeRow label="終了" date={endDate} time={endTime} onDate={(date) => { if (date) { setEndDate(date); setEndDateTouched(true); } }} onTime={onEndTimeChange} ariaLabelDate="終了日" ariaLabelTime="終了時刻" trailing={isNextDay(startDate, endDate) ? <span className="next-day">翌日</span> : null} />
             {!isNextDay(startDate, endDate) && endDate !== startDate && <p className="hint">終了は {formatShortDate(endDate)} です</p>}
           </>
         )}

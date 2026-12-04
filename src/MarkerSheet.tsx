@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { datePart, joinLocal, timePart } from "./dateUtils";
+import DateTimeRow from "./DateTimeRow";
 import { markerTimeLabel, markersWithGaps, validateMarker } from "./markerLogic";
 import { formatDuration } from "./reviewLogic";
 import { useBackdropClose } from "./useBackdropClose";
@@ -21,13 +22,17 @@ export default function MarkerSheet({ marker, markers, candidates, onSave, onDel
   const [time, setTime] = useState(timePart(marker.at));
   const [busy, setBusy] = useState(false);
   const [saveError, setSaveError] = useState("");
-  const backdrop = useBackdropClose(onClose);
+  const requestClose = () => {
+    if ((label !== marker.label || joinLocal(date, time) !== marker.at) && !window.confirm("閉じると入力が消えます。閉じますか？")) return;
+    onClose();
+  };
+  const backdrop = useBackdropClose(requestClose);
 
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") requestClose(); };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, [onClose]);
+  }, [requestClose]);
 
   const at = joinLocal(date, time);
   const error = validateMarker(label, at);
@@ -67,19 +72,14 @@ export default function MarkerSheet({ marker, markers, candidates, onSave, onDel
         <div className="sheet-head">
           <h2>マーカー</h2>
           <div className="sheet-head-actions">
-            <button type="button" className="primary-btn small" onClick={handleSave} disabled={!!error || busy}>保存</button>
-            <button type="button" className="text-btn" onClick={onClose}>閉じる</button>
+            <button type="button" className="text-btn" onClick={requestClose}>閉じる</button>
           </div>
         </div>
         <input className="title-input" type="text" value={label} list="marker-label-suggestions" onChange={(e) => setLabel(e.target.value)} aria-label="ラベル" />
         <datalist id="marker-label-suggestions">
           {candidates.map((c) => <option key={c} value={c} />)}
         </datalist>
-        <div className="time-row">
-          <span className="row-label">時刻</span>
-          <input className="date-small" type="date" value={date} onChange={(e) => { if (e.target.value) setDate(e.target.value); }} aria-label="日付" />
-          <input className="time-input" type="time" value={time} onChange={(e) => { if (e.target.value) setTime(e.target.value); }} aria-label="時刻" />
-        </div>
+        <DateTimeRow label="時刻" date={date} time={time} onDate={(value) => value && setDate(value)} onTime={(value) => value && setTime(value)} ariaLabelDate="日付" ariaLabelTime="時刻" />
         <div className="view-list">
           <div className="view-row">
             <span className="view-key">直前</span>

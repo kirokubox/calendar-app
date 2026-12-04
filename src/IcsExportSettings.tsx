@@ -1,4 +1,5 @@
 import { useState } from "react";
+import DateField from "./DateField";
 import { dateKeyOf } from "./dateUtils";
 import { buildIcs, icsFileName, icsTargets } from "./icsExport";
 import type { CalendarEvent } from "./types";
@@ -33,11 +34,11 @@ export default function IcsExportSettings({ events }: { events: CalendarEvent[] 
       <div className="inline-actions">
         <label className="field-inline">
           <span>開始日</span>
-          <input type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
+          <DateField value={from} onChange={setFrom} ariaLabel="書き出しの開始日" emptyLabel="全期間" />
         </label>
         <label className="field-inline">
           <span>終了日</span>
-          <input type="date" value={to} onChange={(e) => setTo(e.target.value)} />
+          <DateField value={to} onChange={setTo} ariaLabel="書き出しの終了日" emptyLabel="全期間" />
         </label>
       </div>
       <p className="hint">空のままなら全期間です。いまの条件で {count} 件。</p>

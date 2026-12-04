@@ -3,6 +3,17 @@ import { addDays, datePart, diffMinutes, isLocalDateTime, joinLocal, timeToMinut
 import { isHoliday } from "./holidays.js";
 import type { Marker } from "./types.js";
 
+/** 時刻の線は動かさず、表示タグだけ下へずらして重なりを避ける。 */
+export function layoutMarkerTags(minutes: number[], hourHeight: number, tagHeight: number): number[] {
+  let previousBottom = -Infinity;
+  return minutes.map((minute) => {
+    const y = minute / 60 * hourHeight;
+    const top = Math.max(y - tagHeight / 2, previousBottom + 1);
+    previousBottom = top + tagHeight;
+    return top - y + tagHeight / 2;
+  });
+}
+
 /** 名前を変えたマーカーの、古い名前 → 今の名前（保存されている名前は書き換えず、数えるときだけ同じものとして扱う） */
 export const MARKER_ALIASES: Readonly<Record<string, string>> = { 家を出た: "外出" };
 

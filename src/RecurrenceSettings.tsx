@@ -16,10 +16,10 @@ interface Props {
 /** 曜日を月〜日の順で並べる（0=日は最後） */
 const WEEKDAY_ORDER = [1, 2, 3, 4, 5, 6, 0];
 
-function summary(r: RecurrenceRule): string {
+function summary(r: RecurrenceRule) {
   const days = WEEKDAY_ORDER.filter((d) => r.weekdays.includes(d)).map(weekdayName).join("");
   const period = `${formatShortDate(r.startDate)}〜${r.endDate ? formatShortDate(r.endDate) : "終了日未設定（56日先まで）"}`;
-  return `${days}${r.excludeHolidays ? "（祝日除く）" : ""}　${r.startTime}〜${r.endTime}${r.endTime <= r.startTime ? "（翌日）" : ""}　${period}`;
+  return <><span className="nw">{days}</span>{r.excludeHolidays && <span className="nw">（祝日除く）</span>}　<span className="nw">{r.startTime}〜{r.endTime}{r.endTime <= r.startTime ? "（翌日）" : ""}</span>　<span className="nw">{period}</span></>;
 }
 
 /** 設定画面の「繰り返し予定」：ルールの一覧。追加・編集は共通の入力モーダルで開く */

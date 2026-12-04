@@ -170,6 +170,7 @@ export default function ReviewView({ events, nagara, markers, settings, nowLocal
             <button type="button" className="secondary-btn small" onClick={() => setDrill(null)}><Icon name="arrow-left" size={16} />親カテゴリへ戻る</button>
           )}
           <PieChart slices={slices} onSelect={drilled ? undefined : (key) => { if (key !== "未記録") setDrill(key as ParentCategory); }} />
+          {!drilled && <p className="hint">全体 <span className="nw">{formatDuration(total)}</span></p>}
           <ul className="share-list">
             {drilled
               ? drilled.children.map((c) => (
@@ -177,15 +178,15 @@ export default function ReviewView({ events, nagara, markers, settings, nowLocal
                     <i className="dot" style={{ background: c.color }} />
                     <span className="share-name">{c.name}</span>
                     <span className="share-val">
-                      {formatDuration(c.minutes)}
+                      <span className="nw">{formatDuration(c.minutes)}</span>
                       {c.days > 0 && (
                         <>
                           <br />
-                          {c.days}日・1日あたり {formatDuration(minutesPerDay(c.minutes, c.days))}
+                          <span className="nw">{c.days}日</span>・1日あたり <span className="nw">{formatDuration(minutesPerDay(c.minutes, c.days))}</span>
                         </>
                       )}
                       <br />
-                      <span className="share-sub">全体 {formatPercent(c.minutes, total)}／{drilled.name}内 {formatPercent(c.minutes, drilled.minutes)}</span>
+                      <span className="share-sub">全体 <span className="nw">{formatPercent(c.minutes, total)}</span>／{drilled.name}内 <span className="nw">{formatPercent(c.minutes, drilled.minutes)}</span></span>
                     </span>
                   </li>
                 ))
@@ -195,7 +196,7 @@ export default function ReviewView({ events, nagara, markers, settings, nowLocal
                       <button type="button" className="share-btn" onClick={() => setDrill(p.name)} aria-label={`${p.name}の内訳を見る`}>
                         <i className="dot" style={{ background: PARENT_COLORS[p.name] }} />
                         <span className="share-name">{p.name}</span>
-                        <span className="share-val">{formatShare(p.minutes, total)}</span>
+                        <span className="share-val"><span className="nw">{formatShare(p.minutes, total)}</span></span>
                         <span className="share-chev"><Icon name="chevron-right" size={16} /></span>
                       </button>
                     </li>
@@ -204,7 +205,7 @@ export default function ReviewView({ events, nagara, markers, settings, nowLocal
                     <span className="share-row">
                       <i className="dot" style={{ background: PARENT_COLORS["未記録"] }} />
                       <span className="share-name">{unrecordedLabel}</span>
-                      <span className="share-val">{formatShare(breakdown.unrecorded.minutes, total)}</span>
+                      <span className="share-val"><span className="nw">{formatShare(breakdown.unrecorded.minutes, total)}</span></span>
                     </span>
                   </li>,
                 ]}

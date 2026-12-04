@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Icon } from "./Icon";
+import DateField from "./DateField";
+import DateTimeRow from "./DateTimeRow";
 import { COLOR_HEX, COLOR_IDS, FIXED_NAGARA, FIXED_PLACES } from "./constants";
 import { addDays, datePart, formatShortDate, joinLocal, timePart, toLocal, weekdayName } from "./dateUtils";
 import {
@@ -436,7 +438,6 @@ export default function EventModal({
   };
 
   const heading = isRule ? (rule.title === "" && rule.generatedDates.length === 0 ? "繰り返し予定を追加" : "繰り返し予定を編集") : editing || mode === "session" ? "編集" : "新規作成";
-  const showTopSave = mode !== "session" && tab === "event" && askScope === null;
 
   return (
     <div className="modal-backdrop" {...backdrop}>
@@ -444,8 +445,7 @@ export default function EventModal({
         <div className="sheet-head">
           <h2>{heading}</h2>
           <div className="sheet-head-actions">
-            {showTopSave && <button type="button" className="primary-btn small" onClick={handleSave} disabled={!!error || busy || photoBusy}>保存</button>}
-            <button type="button" className="text-btn" onClick={onClose}>閉じる</button>
+            <button type="button" className="text-btn" onClick={requestPassiveClose}>閉じる</button>
           </div>
         </div>
 
@@ -498,13 +498,13 @@ export default function EventModal({
 
         {isRule ? (
           <div className="time-block">
-            <div className="time-row">
+            <div className="rule-time-row">
               <span className="row-label">時刻</span>
               <input className="time-input" type="time" value={startTime} onChange={(e) => onStartTimeChange(e.target.value)} aria-label="開始時刻" />
-              〜
+              <span>〜</span>
               <input className="time-input" type="time" value={endTime} onChange={(e) => onEndTimeChange(e.target.value)} aria-label="終了時刻" />
-              {endTime !== "" && endTime <= startTime && <span className="next-day">翌日</span>}
             </div>
+            {endTime !== "" && endTime <= startTime && <div className="date-time-trailing"><span className="next-day">翌日</span></div>}
             <div className="time-row">
               <span className="row-label">曜日</span>
               <div className="weekday-chips" role="group" aria-label="曜日">
@@ -513,15 +513,15 @@ export default function EventModal({
                 ))}
               </div>
             </div>
-            <div className="time-row">
+            <div className="date-only-row">
               <span className="row-label">開始日</span>
-              <input type="date" value={ruleStart} onChange={(e) => setRuleStart(e.target.value)} aria-label="開始日" />
+              <DateField value={ruleStart} onChange={setRuleStart} ariaLabel="開始日" emptyLabel="年/月/日" />
             </div>
-            <div className="time-row">
+            <div className="date-only-row">
               <span className="row-label">終了日</span>
-              <input type="date" value={ruleEnd} onChange={(e) => setRuleEnd(e.target.value)} aria-label="終了日" />
-              <span className="hint">必須。この日まで予定を作ります</span>
+              <DateField value={ruleEnd} onChange={setRuleEnd} ariaLabel="終了日" emptyLabel="年/月/日" />
             </div>
+            <p className="hint">必須。この日まで予定を作ります</p>
             <label className="check-row">
               <input type="checkbox" checked={excludeHolidays} onChange={(e) => setExcludeHolidays(e.target.checked)} />
               祝日を除く
@@ -536,29 +536,19 @@ export default function EventModal({
 
             {allDay ? (
               <div className="time-block">
-                <div className="time-row">
+                <div className="date-only-row">
                   <span className="row-label">開始日</span>
-                  <input type="date" value={startDate} onChange={(e) => onStartDateChange(e.target.value)} aria-label="開始日" />
+                  <DateField value={startDate} onChange={onStartDateChange} ariaLabel="開始日" />
                 </div>
-                <div className="time-row">
+                <div className="date-only-row">
                   <span className="row-label">終了日</span>
-                  <input type="date" value={lastDate} onChange={(e) => e.target.value && setLastDate(e.target.value)} aria-label="終了日" />
+                  <DateField value={lastDate} onChange={(date) => date && setLastDate(date)} ariaLabel="終了日" />
                 </div>
               </div>
             ) : (
               <div className="time-block">
-                <div className="time-row">
-                  <span className="row-label">開始</span>
-                  <input className="date-small" type="date" value={startDate} onChange={(e) => onStartDateChange(e.target.value)} aria-label="開始日" />
-                  <input className="time-input" type="time" value={startTime} onChange={(e) => onStartTimeChange(e.target.value)} aria-label="開始時刻" />
-                  {holiday && <span className="holiday-tag">{holiday}</span>}
-                </div>
-                <div className="time-row">
-                  <span className="row-label">終了</span>
-                  <input className="date-small" type="date" value={endDate} onChange={(e) => onEndDateChange(e.target.value)} aria-label="終了日" />
-                  <input className="time-input" type="time" value={endTime} onChange={(e) => onEndTimeChange(e.target.value)} aria-label="終了時刻" />
-                  {isNextDay(startDate, endDate) && <span className="next-day">翌日</span>}
-                </div>
+                <DateTimeRow label="開始" date={startDate} time={startTime} onDate={onStartDateChange} onTime={onStartTimeChange} ariaLabelDate="開始日" ariaLabelTime="開始時刻" trailing={holiday && <span className="holiday-tag">{holiday}</span>} />
+                <DateTimeRow label="終了" date={endDate} time={endTime} onDate={onEndDateChange} onTime={onEndTimeChange} ariaLabelDate="終了日" ariaLabelTime="終了時刻" trailing={isNextDay(startDate, endDate) && <span className="next-day">翌日</span>} />
                 {!isNextDay(startDate, endDate) && endDate !== startDate && (
                   <p className="hint">終了は {formatShortDate(endDate)} です</p>
                 )}
@@ -671,25 +661,11 @@ export default function EventModal({
         {error && title.trim() !== "" && <p className="notice error" role="alert">{error}</p>}
         {saveError && <p className="notice error" role="alert">{saveError}</p>}
 
-        {askScope ? (
-          <div className="scope-choice" role="group" aria-label="繰り返し予定の変更範囲">
-            <p className="scope-title">繰り返し予定の変更をどこまで反映しますか？</p>
-            <div className="inline-actions">
-              <button type="button" className="secondary-btn" disabled={busy} onClick={() => saveWithScope("single")}>この予定だけ</button>
-              <button type="button" className="primary-btn" disabled={busy || followingBlockedReason !== null} onClick={() => saveWithScope("following")}>この日以降</button>
-              <button type="button" className="text-btn" disabled={busy} onClick={() => setAskScope(null)}>戻る</button>
-            </div>
-            <p className="hint">
-              {followingBlockedReason ?? "この日以降：この予定と、今日以降の未編集の予定を同じ内容にします。個別に変えた・キャンセルした・実績がある予定はそのままです。"}
-            </p>
-          </div>
-        ) : (
-          <div className="sheet-actions">
-            {editing && <button type="button" className="danger-btn" onClick={handleDelete} disabled={busy}>削除</button>}
-            <span className="spacer" />
-            <button type="button" className="primary-btn" onClick={handleSave} disabled={!!error || busy || photoBusy}>保存</button>
-          </div>
-        )}
+        <div className="sheet-actions">
+          {editing && <button type="button" className="danger-btn" onClick={handleDelete} disabled={busy}>削除</button>}
+          <span className="spacer" />
+          <button type="button" className="primary-btn" onClick={handleSave} disabled={!!error || busy || photoBusy || !!askScope}>保存</button>
+        </div>
         </div>
         )}
 
@@ -707,6 +683,15 @@ export default function EventModal({
             />
           </div>
         )}
+        {askScope && <div className="scope-overlay">
+          <div className="scope-choice" role="dialog" aria-modal="true" aria-label="繰り返し予定の変更範囲">
+            <p className="scope-title">繰り返し予定の変更をどこまで反映しますか？</p>
+            <button type="button" className="secondary-btn" disabled={busy} onClick={() => saveWithScope("single")}>この予定だけ</button>
+            <button type="button" className="primary-btn" disabled={busy || followingBlockedReason !== null} onClick={() => saveWithScope("following")}>この日以降</button>
+            <p className="hint">{followingBlockedReason ?? "この予定と、今日以降の未編集の予定を同じ内容にします。"}</p>
+            <button type="button" className="text-btn" disabled={busy} onClick={() => setAskScope(null)}>やめる</button>
+          </div>
+        </div>}
       </div>
     </div>
   );
