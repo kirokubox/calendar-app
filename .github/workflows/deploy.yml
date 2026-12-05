@@ -1,9 +1,7 @@
 name: Deploy to GitHub Pages
 
+# v1.8.0：旧URLは移行専用画面にする。新URLの公開と本人の移行が済むまで出さないよう、mainへのpushでは公開しない（手で実行する）
 on:
-  push:
-    branches:
-      - main
   workflow_dispatch:
 
 permissions:
@@ -32,7 +30,7 @@ jobs:
         run: npm ci
 
       - name: Build
-        run: npm run build
+        run: npm run build:legacy
 
       - name: Setup Pages
         uses: actions/configure-pages@v5

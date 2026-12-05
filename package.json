@@ -6,6 +6,8 @@
   "scripts": {
     "dev": "vite --host 127.0.0.1",
     "build": "tsc -b && vite build",
+    "build:public": "tsc -b && vite build --mode public",
+    "build:legacy": "tsc -b && vite build --mode legacy",
     "test": "tsc -p tsconfig.test.json && node --test \".test-build/tests/*.test.js\"",
     "preview": "vite preview --host 127.0.0.1"
   },

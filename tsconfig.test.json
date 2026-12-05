@@ -39,6 +39,8 @@
     "src/bedtimeLogic.ts",
     "src/peopleLogic.ts",
     "src/workdayLogic.ts",
+    "src/platform.ts",
+    "tests/v180.test.ts",
     "tests/workdayLogic.test.ts",
     "tests/peopleLogic.test.ts",
     "tests/bedtimeLogic.test.ts",

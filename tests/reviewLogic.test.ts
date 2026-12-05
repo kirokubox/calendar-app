@@ -252,27 +252,26 @@ test("現在期間：未来を未記録へ含めず、前期間も同じ経過�
   assert.equal(equivalentPreviousCutoff(WEEK, prev, "2026-10-08T20:00"), "2026-10-01T20:00");
 });
 
-test("新規アプリ記録だけ区分化し、仕事は定時2区間と残業へ分割する", () => {
+test("細分類は手で入れたものだけ。題名・色・時刻からは決めない（v1.8.0）", () => {
   const events = [
     ev("work", "仕事", "2026-10-06T08:30", "2026-10-06T18:00", { colorId: "11", source: "app" }),
+    ev("over", "仕事", "2026-10-06T18:00", "2026-10-06T19:00", { colorId: "11", source: "app", subcategory: "残業" }),
     ev("nap", "仮眠", "2026-10-07T13:00", "2026-10-07T13:30", { colorId: "1", source: "app" }),
-    ev("past", "通勤/仮眠", "2026-10-08T07:00", "2026-10-08T08:00", { colorId: "3", source: "google" }),
   ];
   const s = computeReview(events, [], WEEK);
-  const details = Object.fromEntries(Object.entries(s.byDetail).map(([k, v]) => [k.split("\0")[1], v]));
-  assert.equal(details["定時"], 8 * 60 - 15);
-  assert.equal(details["残業"], 105);
-  assert.equal(details["仮眠"], 30);
-  assert.equal(details[""], 60, "Google過去データは再分類しない");
-  const stacks = stackedBarSeries(s, { type: "parent", name: "仕事" }, settings);
-  assert.deepEqual(stacks[1].segments.map((x) => x.label).sort(), ["定時", "残業"]);
+  const details = Object.fromEntries(Object.entries(s.byDetail).map(([k, v]) => [k.split(" ")[1], v]));
+  assert.equal(details["定時"], undefined);
+  assert.equal(details["仮眠"], undefined);
+  assert.equal(details["残業"], 60);
+  assert.equal(s.byDetail["11 "], 570);
+  assert.equal(s.byDetail["1 "], 30);
 });
 
-test("祝日の仕事は休日出勤。細分類なしの行は、同じ色に別の細分類があるときだけ「（細分類なし）」と表示し、合算しない", () => {
+test("手で入れた細分類で分ける。細分類なしの行は、同じ色に別の細分類があるときだけ「（細分類なし）」と表示し、合算しない", () => {
   const events = [
-    ev("holiday", "仕事", "2026-10-12T09:00", "2026-10-12T12:00", { colorId: "11", source: "app" }),
+    ev("holiday", "仕事", "2026-10-12T09:00", "2026-10-12T12:00", { colorId: "11", source: "app", subcategory: "休日出勤" }),
     ev("g-sleep", "睡眠", "2026-10-12T00:00", "2026-10-12T06:00", { colorId: "1", source: "google" }),
-    ev("a-sleep", "睡眠", "2026-10-13T00:00", "2026-10-13T06:00", { colorId: "1", source: "app" }),
+    ev("a-sleep", "睡眠", "2026-10-13T00:00", "2026-10-13T06:00", { colorId: "1", source: "app", subcategory: "睡眠" }),
     ev("g-life", "生活", "2026-10-13T07:00", "2026-10-13T08:00", { colorId: "3", source: "google" }),
   ];
   const week = periodOf("week", "2026-10-12", 1);

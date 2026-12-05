@@ -1,4 +1,5 @@
 import { Icon } from "./Icon";
+import { currentBrowserInfo, isIosBrowserTab } from "./platform";
 
 interface Props {
   onAdd: () => void;
@@ -35,6 +36,12 @@ export default function WelcomeCard({ onAdd, onOpenReview, onOpenSettings, planO
           </button>
         </li>
       </ol>
+      {/* v1.8.0：iPhoneのブラウザのタブで開いているときだけ。はじめにの案内なので、記録が入れば出なくなる */}
+      {isIosBrowserTab(currentBrowserInfo()) && (
+        <p className="welcome-note welcome-ios">
+          iPhoneでは、共有ボタンから「ホーム画面に追加」して使ってください。ブラウザのまま使うと、しばらく開かないと記録が消えることがあります。
+        </p>
+      )}
       {planOnly ? (
         <p className="welcome-note">
           予定だけのカレンダーとして使っています。Googleカレンダーの予定やバックアップは、設定から読み込めます。

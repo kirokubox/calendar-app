@@ -247,6 +247,16 @@ export async function requestPersistentStorage(): Promise<void> {
   }
 }
 
+/** 記録を消えにくくする設定が効いているか（v1.8.0。分からないブラウザは null） */
+export async function storagePersisted(): Promise<boolean | null> {
+  try {
+    const fn = navigator.storage?.persisted;
+    return fn ? await fn.call(navigator.storage) : null;
+  } catch {
+    return null;
+  }
+}
+
 /** イベントid。非セキュアコンテキスト（http のLAN接続など）では randomUUID が無いので代替する */
 export function newId(): string {
   if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") return crypto.randomUUID();

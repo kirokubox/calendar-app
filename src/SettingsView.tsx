@@ -1,5 +1,6 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import AutoGrowTextarea from "./AutoGrowTextarea";
+import { persistMessage } from "./platform";
 import { backupFileName, buildBackup, summarizeBackup, validateBackup, type BackupSummary } from "./backup";
 import { APP_VERSION, COLOR_HEX, COLOR_IDS, PARENT_CATEGORIES } from "./constants";
 import { colorDisplayName } from "./colors";
@@ -10,7 +11,7 @@ import GoogleImportSettings from "./GoogleImportSettings";
 import { Icon } from "./Icon";
 import { buildPhotoZip, readPhotoZip } from "./photoBackup";
 import { withThumbs } from "./photos";
-import { getAllPhotos } from "./storage";
+import { getAllPhotos, storagePersisted } from "./storage";
 import LastItemsSettings from "./LastItemsSettings";
 import RecurrenceSettings from "./RecurrenceSettings";
 import WorkdaySettings from "./WorkdaySettings";
@@ -116,9 +117,17 @@ export default function SettingsView({
   const [restoreError, setRestoreError] = useState("");
   const [restoreMessage, setRestoreMessage] = useState("");
   const [busy, setBusy] = useState(false);
+  // 記録を消えにくくする設定の結果（v1.8.0）。undefined＝まだ読んでいない
+  const [persisted, setPersisted] = useState<boolean | null | undefined>(undefined);
   /** 復元のたびに増やし、「前回の一覧」の編集中の内容を読み直す */
   const [restoreCount, setRestoreCount] = useState(0);
   const [screen, setScreen] = useState<SettingScreen>("home");
+  useEffect(() => {
+    if (screen !== "backup") return;
+    let alive = true;
+    void storagePersisted().then((v) => { if (alive) setPersisted(v); });
+    return () => { alive = false; };
+  }, [screen]);
   const fileRef = useRef<HTMLInputElement>(null);
 
   const rows: Array<{ key: string; name: string }> = [
@@ -407,6 +416,8 @@ export default function SettingsView({
             </label>
           </div>
           <p className="settings-foot">写真も残すときは写真つきバックアップを使います。</p>
+          {/* v1.8.0：記録を消えにくくする設定の結果。iPhoneはホーム画面に追加しないと効かない */}
+          {persisted !== undefined && <p className={`settings-foot ${persisted ? "" : "persist-warn"}`}>{persistMessage(persisted)}</p>}
           {restoreError && <p className="notice error" role="alert">{restoreError}</p>}
           {restoreMessage && <p className="notice ok">{restoreMessage}</p>}
           {pending && (
