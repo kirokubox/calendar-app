@@ -2,7 +2,7 @@ export type EventKind = "plan" | "actual" | "unknown";
 /** "1"〜"11"（Googleカレンダーと同じ体系）。null＝色指定なし */
 export type ColorId = string | null;
 export type EventStatus = "active" | "cancelled";
-export type EventSource = "app" | "google";
+export type EventSource = "app" | "google" | "ics";
 
 export interface CalendarEvent {
   id: string;

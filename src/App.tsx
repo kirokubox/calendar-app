@@ -42,6 +42,7 @@ import { formatDuration } from "./reviewLogic";
 import RunningBand from "./RunningBand";
 import SearchView from "./SearchView";
 import WelcomeCard from "./WelcomeCard";
+import LegacyBanner, { LEGACY_MODE } from "./LegacyBanner";
 import type { SearchQuery } from "./searchLogic";
 import SettingsView from "./SettingsView";
 import WeekView from "./WeekView";
@@ -94,7 +95,12 @@ export default function App() {
   const [reviewKind, setReviewKind] = useState<PeriodKind>("week");
   const [reviewAnchor, setReviewAnchor] = useState(() => dateKeyOf(new Date()));
   const [searchQuery, setSearchQuery] = useState<SearchQuery>(EMPTY_QUERY);
-  const [modal, setModal] = useState<ModalState>(null);
+  const [modal, setModalRaw] = useState<ModalState>(null);
+  // 旧URLの移行専用画面（v1.8.0）では、記録を見ること（閲覧）だけ開く。入力・編集の入口はここで止める
+  const setModal = useCallback((m: ModalState) => {
+    if (LEGACY_MODE && m !== null && m.mode !== "view") return;
+    setModalRaw(m);
+  }, []);
   const [quickOpen, setQuickOpen] = useState(false);
   const [toast, setToast] = useState<Toast | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -239,7 +245,7 @@ export default function App() {
   const openNew = useCallback((range: Range, tab: ModalTab = "event", ongoing = false, keepEnd = false) => setModal({ mode: "new", range, tab, ongoing, keepEnd }), []);
 
   /** 実績・種別不明はまず閲覧モード、予定は従来どおり操作つきの編集シート */
-  const openEvent = useCallback((e: CalendarEvent) => setModal(e.kind === "plan" ? { mode: "edit", event: e } : { mode: "view", event: e }), []);
+  const openEvent = useCallback((e: CalendarEvent) => setModal(e.kind === "plan" && !LEGACY_MODE ? { mode: "edit", event: e } : { mode: "view", event: e }), [setModal]);
 
   // ＋ボタン：今日を見ているときにセッションへ切り替えたら、終了を入れない「継続中」から始める。
   // 今日の＋は終了＝押した時刻なので、開始を直しても終了は動かさない
@@ -589,6 +595,7 @@ export default function App() {
         nagaraLabels={attached}
         sessionLabels={e.allDay ? [] : sessionLabelsOverlapping(nagara, e.start, e.end, nowLocal).filter((l) => !attached.includes(l))}
         settings={settings}
+        readOnly={LEGACY_MODE}
         onEdit={() => setModal({ mode: "edit", event: e })}
         onContinuePlan={() => {
           if (plan) setModal({ mode: "new", range: continueRange(sameplan, plan, toLocal(new Date())), tab: "event", template: plan, keepEnd: true });
@@ -764,8 +771,8 @@ export default function App() {
           <button type="button" className="icon-btn" aria-label={`次の${stepName}`} onClick={() => step(1)}><Icon name="chevron-right" /></button>
           <span className="spacer" />
           <button type="button" className="text-btn" onClick={() => setDayKey(todayKey)} disabled={isCurrent}>今日</button>
-          <button type="button" className="icon-btn" aria-label="振り返り" onClick={() => { setReviewAnchor(dayKey); setView("review"); }}><Icon name="chart" /></button>
-          <button type="button" className="icon-btn" aria-label="設定" onClick={() => setView("settings")}><Icon name="settings" /></button>
+          {!LEGACY_MODE && <button type="button" className="icon-btn" aria-label="振り返り" onClick={() => { setReviewAnchor(dayKey); setView("review"); }}><Icon name="chart" /></button>}
+          {!LEGACY_MODE && <button type="button" className="icon-btn" aria-label="設定" onClick={() => setView("settings")}><Icon name="settings" /></button>}
         </div>
         <div className="view-switch">
           <div className="segmented" role="group" aria-label="表示の切り替え">
@@ -775,11 +782,13 @@ export default function App() {
               </button>
             ))}
           </div>
-          <button type="button" className="icon-btn search-btn" aria-label="検索" onClick={() => setView("search")}><Icon name="search" /></button>
+          {!LEGACY_MODE && <button type="button" className="icon-btn search-btn" aria-label="検索" onClick={() => setView("search")}><Icon name="search" /></button>}
         </div>
       </header>
 
-      {!settings.planOnly && <RunningBand
+      {LEGACY_MODE && <LegacyBanner events={events} settings={settings} extras={{ nagara, revisions, recurrences, markers }} />}
+
+      {!settings.planOnly && !LEGACY_MODE && <RunningBand
         sessions={running}
         sleep={activeSleep}
         nowLocal={nowLocal}
@@ -800,7 +809,7 @@ export default function App() {
         </div>
       )}
 
-      {loaded && events.length === 0 && nagara.length === 0 && markers.length === 0 && (
+      {loaded && !LEGACY_MODE && events.length === 0 && nagara.length === 0 && markers.length === 0 && (
         <WelcomeCard
           onAdd={onPlus}
           onOpenReview={() => { setReviewAnchor(dayKey); setView("review"); }}
@@ -911,10 +920,10 @@ export default function App() {
       )}
       </div>
 
-      {!settings.planOnly && <button type="button" className="fab fab-quick" aria-label="いまの時刻で記録（マーカー・ながら・睡眠）" aria-expanded={quickOpen} onClick={() => setQuickOpen((v) => !v)}><Icon name="diamond" size={18} /></button>}
-      <button type="button" className="fab" aria-label="予定・実績を追加" onClick={onPlus}><Icon name="plus" size={28} /></button>
+      {!settings.planOnly && !LEGACY_MODE && <button type="button" className="fab fab-quick" aria-label="いまの時刻で記録（マーカー・ながら・睡眠）" aria-expanded={quickOpen} onClick={() => setQuickOpen((v) => !v)}><Icon name="diamond" size={18} /></button>}
+      {!LEGACY_MODE && <button type="button" className="fab" aria-label="予定・実績を追加" onClick={onPlus}><Icon name="plus" size={28} /></button>}
 
-      {quickOpen && !settings.planOnly && (
+      {quickOpen && !settings.planOnly && !LEGACY_MODE && (
         <QuickPanel
           markerCandidates={markerLabels}
           nextMarkerCandidate={nextMarkerLabel}

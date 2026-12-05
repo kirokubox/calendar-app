@@ -1,8 +1,9 @@
 # キロクカレンダー
 
-**予定と実績を分けて残す、自分用の時間記録カレンダー。** スマホ主体のPWA。
+**予定と実績を分けて残し、時間の使い方を振り返るカレンダー。** スマホ主体のPWA。
 
-- 公開URL：https://kirokubox.github.io/calendar-app/
+- 公開URL（v1.8.0〜）：https://calendar.winter-box.com/（Cloudflare Pages）
+- 旧URL：https://kirokubox.github.io/calendar-app/（GitHub Pages。移行専用画面）
 - 要件の正本：`05_開発・Webアプリ/16_カレンダー/166_カレンダー_要件と経緯.md`
 - 現在は v0.5.0（日・4日・週・月表示、祝日表示、予定／実績、実績化した予定の残り時間表示、ながら・人・場所、継続中のセッション、マーカー、就寝・起床、閲覧モード、検索、繰り返し予定、振り返り、Googleカレンダー取り込み、JSONバックアップ／復元）
 
@@ -39,9 +40,17 @@ npm test           # 純粋ロジックのテスト（node --test）
 - 復元は「JSONから復元」：形式を検証し、件数・期間のプレビューを確認してから読み込む（同じidは上書き、それ以外は追加、色とカテゴリ名の設定は上書き）
 - バックアップJSONは個人データ。リポジトリ・`public/` に置かない（`.gitignore` で `calendar-backup-*.json` を除外）
 
-## 公開（GitHub Pages＋PWA）
+## 公開（v1.8.0〜。ビルドは3つ）
 
-- `main` に push すると GitHub Actions（`.github/workflows/deploy.yml`）が Pages へ自動デプロイ
-- Vite の `base` は `/calendar-app/`（リポジトリ名に一致させる）
+| 命令 | 使い道 | パス |
+|---|---|---|
+| `npm run build` | 開発・確認用。計測タグなし | `/calendar-app/` |
+| `npm run build:public` | 新URL（Cloudflare Pages） | `/` |
+| `npm run build:legacy` | 旧URL（GitHub Pages）の移行専用画面（閲覧と書き出しだけ） | `/calendar-app/` |
+
+- 環境変数は Vite の `--mode` で渡す（`cross-env` は使わない）。`build:legacy` の値は `.env.legacy`（秘密の値なし）。
+- **Cloudflare Pages の設定**：ビルドの命令 `npm run build:public`、出力先 `dist`、環境変数 `VITE_BASE_PATH=/`・`VITE_PUBLIC_ORIGIN=https://calendar.winter-box.com`・`VITE_CF_BEACON_TOKEN=<新URL用のWeb Analyticsのトークン>`（任意。無ければ計測タグを入れない）、Node 22。
+- `build:public` は `VITE_BASE_PATH` が `/` でない、または `VITE_PUBLIC_ORIGIN` が無いと止まる（資産が `/calendar-app/` を指して白い画面になるのを防ぐ）。Git Bash で手元から試すときは `MSYS_NO_PATHCONV=1` を付ける（`/` がパスに化けるため）。
+- GitHub Pages（`.github/workflows/deploy.yml`）は `main` への push では動かない。旧URLを移行専用画面にするときに、Actions から手で実行する（`build:legacy`）。
 - Service Worker はビルドごとに版番号を刻印（`vite.config.ts` のプラグイン）。新しい版を検知したら自動で切り替えてリロードする
 - 検索エンジンのインデックスは許可（`robots.txt` は `Allow: /`）

@@ -60,7 +60,7 @@ function validateEventItem(v: unknown, index: number): string | CalendarEvent {
   if (v.subcategory !== undefined && !isStrOrNull(v.subcategory)) return `${at}.subcategory が文字列または null ではありません`;
   if (v.cancelReason !== undefined && typeof v.cancelReason !== "string") return `${at}.cancelReason が文字列ではありません`;
   if (v.status !== undefined && v.status !== "active" && v.status !== "cancelled") return `${at}.status が active / cancelled ではありません`;
-  if (v.source !== undefined && v.source !== "app" && v.source !== "google") return `${at}.source が app / google ではありません`;
+  if (v.source !== undefined && v.source !== "app" && v.source !== "google" && v.source !== "ics") return `${at}.source が app / google / ics ではありません`;
   for (const key of ["planId", "recurrenceId", "recurrenceDate", "googleEventId", "importedAt"]) {
     if (v[key] !== undefined && !isStrOrNull(v[key])) return `${at}.${key} が文字列または null ではありません`;
   }

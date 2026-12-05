@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import AutoGrowTextarea from "./AutoGrowTextarea";
 import { persistMessage } from "./platform";
 import { backupFileName, buildBackup, summarizeBackup, validateBackup, type BackupSummary } from "./backup";
@@ -53,12 +53,15 @@ function displayDateTime(iso: string): string {
   return `${displayDate(local.slice(0, 10))} ${timePart(local)}`;
 }
 
-type SettingScreen = "home" | "start" | "week" | "plan" | "labels" | "parents" | "bedtime" | "work" | "last" | "recurrence" | "ai" | "ics" | "google" | "backup" | "about";
+// .ics の読み取り（ical.js）は大きいので、取り込みの画面を開いたときだけ読む（v1.8.0）
+const IcsImportSettings = lazy(() => import("./IcsImportSettings"));
+
+type SettingScreen = "home" | "start" | "week" | "plan" | "labels" | "parents" | "bedtime" | "work" | "last" | "recurrence" | "ai" | "ics" | "icsImport" | "google" | "backup" | "about";
 const SCREEN_TITLE: Record<SettingScreen, string> = {
   home: "設定", start: "起動時の表示", week: "週の始まり", plan: "予定だけモード",
   labels: "色とカテゴリ名", parents: "親カテゴリの割り当て", bedtime: "就寝予定の時刻", work: "仕事と休み",
   last: "前回からの日数", recurrence: "繰り返し", ai: "AI用の書き出し", ics: "ほかのカレンダーへ書き出し",
-  google: "Googleカレンダーから取り込み", backup: "バックアップ", about: "このアプリについて",
+  icsImport: "ほかのカレンダーから取り込み", google: "従来形式の取り込み", backup: "バックアップ", about: "このアプリについて",
 };
 
 /** 設定の一覧に出す「仕事と休み」の今の値（例：月〜金、月火木金、予定で決める） */
@@ -311,7 +314,8 @@ export default function SettingsView({
             <SettingRow label="バックアップ" onClick={() => setScreen("backup")} />
             <SettingRow label="AI用の書き出し" onClick={() => setScreen("ai")} />
             <SettingRow label="ほかのカレンダーへ書き出し" onClick={() => setScreen("ics")} />
-            <SettingRow label="Googleカレンダーから取り込み" onClick={() => setScreen("google")} />
+            <SettingRow label="ほかのカレンダーから取り込み" onClick={() => setScreen("icsImport")} />
+            <SettingRow label="従来形式の取り込み" onClick={() => setScreen("google")} />
           </section>
           <section className="settings-menu"><h2>このアプリについて</h2><SettingRow label="バージョン" value={APP_VERSION} onClick={() => setScreen("about")} /></section>
         </>}
@@ -403,6 +407,7 @@ export default function SettingsView({
 
         {screen === "ics" && <IcsExportSettings events={events} />}
 
+        {screen === "icsImport" && <Suspense fallback={<p className="hint">読み込んでいます…</p>}><IcsImportSettings events={events} onImport={onImportGoogle} /></Suspense>}
         {screen === "google" && <GoogleImportSettings events={events} onImport={onImportGoogle} />}
 
         {screen === "backup" && <section>

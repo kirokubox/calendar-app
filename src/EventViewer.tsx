@@ -18,6 +18,8 @@ interface Props {
   /** この時間に重なっていたセッション */
   sessionLabels: string[];
   settings: Settings;
+  /** 旧URLの移行専用画面（v1.8.0）：編集・続きの記録を出さない */
+  readOnly?: boolean;
   onEdit: () => void;
   /** もとの予定にひもづけたまま、続き（残業・長引いた時間）の実績を作る */
   onContinuePlan: () => void;
@@ -40,7 +42,7 @@ function whenLabel(e: CalendarEvent): string {
 }
 
 /** 実績・種別不明のイベントを読むだけの画面。編集は「編集」を押してから */
-export default function EventViewer({ event, plan, siblings, nagaraLabels, sessionLabels, settings, onEdit, onContinuePlan, onClose }: Props) {
+export default function EventViewer({ event, plan, siblings, nagaraLabels, sessionLabels, settings, readOnly = false, onEdit, onContinuePlan, onClose }: Props) {
   const backdrop = useBackdropClose(onClose);
 
   useEffect(() => {
@@ -111,15 +113,15 @@ export default function EventViewer({ event, plan, siblings, nagaraLabels, sessi
               <p className="hint">この予定から作った実績は {siblings.count} 件、合わせて {formatDuration(siblings.minutes)}（予定は {formatDuration(diff.planMinutes)}）。</p>
             )}
             {plan.status === "cancelled" && <p className="hint">この予定は中止です{plan.cancelReason ? `（理由：${plan.cancelReason}）` : ""}。</p>}
-            {plan.status !== "cancelled" && !plan.allDay && !event.allDay && (
+            {!readOnly && plan.status !== "cancelled" && !plan.allDay && !event.allDay && (
               <button type="button" className="secondary-btn" onClick={onContinuePlan}>続きを記録</button>
             )}
           </div>
         )}
 
-        <div className="sheet-actions">
+        {!readOnly && <div className="sheet-actions">
           <button type="button" className="primary-btn" onClick={onEdit}>編集</button>
-        </div>
+        </div>}
       </div>
     </div>
   );

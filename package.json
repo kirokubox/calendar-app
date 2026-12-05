@@ -1,7 +1,7 @@
 {
   "name": "calendar-app",
   "private": true,
-  "version": "1.7.0",
+  "version": "1.8.0",
   "type": "module",
   "scripts": {
     "dev": "vite --host 127.0.0.1",
@@ -13,6 +13,7 @@
   },
   "dependencies": {
     "@vitejs/plugin-react": "^6.0.3",
+    "ical.js": "^2.2.1",
     "react": "^19.2.7",
     "react-dom": "^19.2.7",
     "typescript": "^6.0.3",
