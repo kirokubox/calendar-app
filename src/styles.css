@@ -249,7 +249,11 @@ section:not(.settings-menu) > .settings-foot { margin-left: 0; margin-right: 0; 
 .label-list li { display: flex; align-items: center; gap: 8px; }
 .label-list .dot { width: 18px; height: 18px; border-radius: 50%; flex: none; }
 .label-name { width: 5.5em; flex: none; font-size: 0.85rem; color: var(--muted); }
-.label-list input { flex: 1; min-width: 0; padding: 8px 10px; border: 1px solid var(--kb-line-strong); border-radius: var(--kb-radius-s); }
+.label-list input, .label-list .label-input { flex: 1; min-width: 0; padding: 8px 10px; border: 1px solid var(--kb-line-strong); border-radius: var(--kb-radius-s); }
+.label-list .label-input { font: inherit; line-height: 1.35; }
+/* v1.7.0：親カテゴリの割り当てはラベルの列に幅を回す（約半分） */
+.parents-list .label-name { width: auto; flex: 1 1 50%; min-width: 0; overflow-wrap: anywhere; color: var(--kb-text); }
+.parents-list select { flex: 0 1 45%; }
 .inline-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
 .file-btn { position: relative; cursor: pointer; overflow: hidden; }
 .file-btn input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
@@ -289,7 +293,7 @@ section:not(.settings-menu) > .settings-foot { margin-left: 0; margin-right: 0; 
 .quick-list .quick { flex: none; }
 .quick.quick-add { border-style: solid; font-weight: 700; min-width: 34px; }
 .quick { border: 1px dashed var(--kb-line-strong); background: #fff; border-radius: var(--kb-radius-pill); padding: 4px 10px; font-size: var(--kb-fs-s); color: var(--accent-dark); min-height: 30px; }
-.memo-input { width: 100%; padding: 8px 10px; border: 1px solid var(--kb-line-strong); border-radius: var(--kb-radius-s); font: inherit; resize: vertical; background: #fff; }
+.memo-input { width: 100%; padding: 8px 10px; border: 1px solid var(--kb-line-strong); border-radius: var(--kb-radius-s); font: inherit; background: #fff; }
 
 /* 日表示：ブロックの＋ラベル、右端のセッションレーン */
 .event-nagara { font-weight: 500; opacity: 0.9; }
@@ -325,6 +329,8 @@ section:not(.settings-menu) > .settings-foot { margin-left: 0; margin-right: 0; 
 .week-col.today { background: rgba(66, 133, 244, 0.05); }
 .week-events { position: absolute; inset: 0; }
 .event.d-week { padding: 0 2px; border-width: 1px; border-radius: 4px; }
+/* 週表示の「◯件」（v1.7.0）：4件以上の重なりを1つにまとめる。押すと日表示へ */
+.event.week-summary { background: var(--kb-surface-2); color: var(--kb-text); border: 1px solid var(--kb-line-strong); font-weight: 700; justify-content: center; align-items: center; text-align: center; z-index: 3; }
 .event.d-week .event-title { font-size: 0.65rem; }
 @media (max-width: 400px) {
   :root { --gutter: 38px; }
@@ -344,16 +350,19 @@ section:not(.settings-menu) > .settings-foot { margin-left: 0; margin-right: 0; 
 .month-weekdays { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); text-align: center; font-size: var(--kb-fs-xs); color: var(--muted); padding: 4px 0; border-bottom: 1px solid var(--line); }
 .month-grid { flex: 1; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); min-height: 0; overflow-y: auto; }
 .month-cell {
-  display: flex; flex-direction: column; gap: 1px; align-items: stretch; text-align: left; min-width: 0; min-height: 72px; padding: 2px;
+  display: flex; flex-direction: column; gap: 1px; align-items: stretch; text-align: left; min-width: 0; min-height: 86px; padding: 2px;
   border: 0; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); background: var(--bg); overflow: hidden;
 }
 .month-cell.other { background: #f7f8fb; color: #9aa3b2; }
 .month-num { font-size: var(--kb-fs-xs); font-weight: 600; align-self: flex-start; padding: 0 4px; border-radius: var(--kb-radius-pill); }
 .month-cell.today .month-num { background: var(--accent); color: #fff; }
+/* 月表示（v1.7.0）：先頭が同じ題名でも区別しやすいよう2行まで出す。枠は左の色の線だけにして題名の幅を増やす */
 .month-item {
-  display: block; font-size: 0.62rem; line-height: 1.3; padding: 0 3px; border-radius: 3px; border: 1px solid var(--c); background: var(--bg); color: var(--fg);
-  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; flex: none;
+  font-size: 0.62rem; line-height: 1.3; max-height: 2.6em; padding: 0 2px; border-radius: 2px; border: 0; border-left: 3px solid var(--c); background: var(--bg); color: var(--fg);
+  overflow: hidden; white-space: normal; word-break: break-all;
 }
+.month-item.plan { box-shadow: inset 0 0 0 1px var(--c); }
 .month-more { font-size: 0.62rem; color: var(--muted); padding: 0 3px; }
 .stack-legend { display: flex; flex-wrap: wrap; gap: 5px 10px; font-size: 0.72rem; color: var(--muted); }
 .stack-legend span { display: inline-flex; align-items: center; gap: 4px; }
@@ -446,7 +455,8 @@ section:not(.settings-menu) > .settings-foot { margin-left: 0; margin-right: 0; 
 .share-list .unrecorded { opacity: 0.85; }
 .table-scroll { overflow-x: auto; }
 .data-table { width: 100%; border-collapse: collapse; font-size: var(--kb-fs-s); }
-.data-table td:first-child { min-width: 5.5em; }
+/* v1.7.0：先頭の列（区分・組・人など）に幅を回す。数値の列は折らない */
+.data-table td:first-child { min-width: 7.5em; }
 .data-table th, .data-table td { border-bottom: 1px solid var(--line); padding: 6px 4px; text-align: left; vertical-align: top; }
 .person-link { border: 0; background: none; padding: 0; min-height: 32px; font: inherit; color: var(--accent-dark); font-weight: 600; text-align: left; cursor: pointer; }
 .data-table th { color: var(--muted); font-weight: 600; font-size: var(--kb-fs-xs); white-space: nowrap; }
@@ -454,11 +464,12 @@ section:not(.settings-menu) > .settings-foot { margin-left: 0; margin-right: 0; 
 .data-table tr.child td { color: var(--kb-text-2); font-size: var(--kb-fs-s); }
 .unconfirmed-list { list-style: none; margin: 4px 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
 .unconfirmed-list button {
-  width: 100%; display: flex; gap: 10px; align-items: center; text-align: left; padding: 8px 10px; min-height: var(--kb-tap);
+  width: 100%; display: flex; flex-direction: column; gap: 2px; align-items: stretch; text-align: left; padding: 8px 10px; min-height: var(--kb-tap);
   border: 1px solid #f0c36d; background: var(--kb-warning-soft); border-radius: var(--kb-radius-m);
 }
-.uc-time { font-size: var(--kb-fs-s); color: var(--kb-warning); flex: none; }
-.uc-title { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* v1.7.0：題名を全幅で2行まで（先頭が同じ予定を区別できるよう）。日付・時刻は題名の下 */
+.uc-title { order: 1; font-weight: 600; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; word-break: break-all; }
+.uc-time { order: 2; font-size: var(--kb-fs-s); color: var(--kb-warning); }
 .import-counts { margin: 4px 0; padding-left: 1.2em; font-size: 0.9rem; }
 
 /* v0.3.0：入力シートの上部保存・詳細の2列・繰り返しの範囲選択 */
@@ -611,17 +622,22 @@ section:not(.settings-menu) > .settings-foot { margin-left: 0; margin-right: 0; 
 .last-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .last-head h2 { margin: 0; font-size: 0.95rem; }
 .last-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
-.last-row { width: 100%; display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 10px; row-gap: 2px; padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--kb-radius-m); background: #fff; text-align: left; }
+/* v1.7.0：1行目＝項目名と前回、2行目＝目安の固定の2行。未記録は薄く、目安超えだけ注意の色 */
+.last-row { width: 100%; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; column-gap: 10px; row-gap: 2px; padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--kb-radius-m); background: #fff; text-align: left; }
 .last-row:active { background: var(--kb-surface-2); }
 .last-name { flex: 1 1 auto; min-width: 0; font-weight: 700; word-break: break-all; }
 .last-when { flex: none; font-size: 0.9rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.last-target { white-space: nowrap; }
-.last-target { flex: 1 0 100%; font-size: var(--kb-fs-xs); color: var(--muted); }
-.last-row.none .last-when { color: var(--muted); }
+.last-target { grid-column: 1 / -1; white-space: nowrap; font-size: var(--kb-fs-xs); color: var(--muted); }
+.last-row.none { background: transparent; border-style: dashed; }
+.last-row.none .last-name { font-weight: 500; color: var(--kb-text-2); }
+.last-row.none .last-when { color: var(--muted); font-size: var(--kb-fs-xs); }
 .last-row.over { border-color: #f0c36d; background: var(--kb-warning-soft); }
 .last-row.over .last-when, .last-row.over .last-target { color: var(--kb-warning); font-weight: 700; }
 .last-edit-list { list-style: none; margin: 8px 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
-.last-edit-list li { display: flex; align-items: center; gap: 4px; }
+/* v1.7.0：名前を1行目いっぱい、目安と並べ替え・削除は2行目 */
+.last-edit-list li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.last-edit-list li .last-edit-name { flex: 1 1 100%; }
+.last-edit-list li .last-edit-target { margin-right: auto; }
 .last-edit-name { flex: 1; min-width: 0; padding: 8px 10px; border: 1px solid var(--kb-line-strong); border-radius: var(--kb-radius-s); font: inherit; }
 .last-edit-target { display: inline-flex; align-items: center; gap: 4px; flex: none; font-size: var(--kb-fs-s); color: var(--kb-text-2); }
 .last-edit-target input { width: 3.6em; padding: 8px 6px; border: 1px solid var(--kb-line-strong); border-radius: var(--kb-radius-s); font: inherit; font-size: 1rem; text-align: right; }

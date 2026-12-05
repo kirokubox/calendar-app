@@ -13,7 +13,7 @@ export interface DaySegment {
   continuesToNext: boolean;
 }
 
-export type Placed<T> = T & { col: number; cols: number };
+export type Placed<T> = T & { col: number; cols: number; /** 重なりの塊の番号（layoutColumns が付ける） */ cluster?: number };
 export type PlacedSegment = Placed<DaySegment>;
 
 function minutesBetween(fromLocal: string, toLocal: string): number {
@@ -83,10 +83,12 @@ export function layoutColumns<T extends { startMin: number; endMin: number }>(se
   let cluster: Array<Placed<T>> = [];
   let colEnds: number[] = [];
   let clusterEnd = -1;
+  let clusterNo = 0;
 
   const flush = () => {
     const cols = colEnds.length;
-    for (const p of cluster) p.cols = cols;
+    for (const p of cluster) { p.cols = cols; p.cluster = clusterNo; }
+    clusterNo += 1;
     placed.push(...cluster);
     cluster = [];
     colEnds = [];
@@ -109,6 +111,54 @@ export function layoutColumns<T extends { startMin: number; endMin: number }>(se
   }
   if (cluster.length > 0) flush();
   return placed;
+}
+
+/** 週表示（v1.7.0）：予定が読める最小の幅（px）。題名が1行に2文字以上入る幅 */
+export const WEEK_MIN_BLOCK_PX = 26;
+/** 週表示（v1.7.0）：この列数以上重なった塊は「◯件」の1つのブロックにまとめる */
+export const WEEK_SUMMARY_COLS = 4;
+
+/**
+ * 週表示の1件の左端と幅（px）。列の幅を cols で割って最小の幅を下回るときは、横に並べずに少しずつずらして重ねる。
+ * CSS の weekBlockBox と同じ計算（テスト用に数で返す）
+ */
+export function weekBlockGeometry(col: number, cols: number, columnPx: number, minPx = WEEK_MIN_BLOCK_PX): { left: number; width: number } {
+  if (cols <= 1) return { left: 0, width: columnPx };
+  const even = columnPx / cols;
+  const step = Math.min(even, Math.max(0, columnPx - minPx) / (cols - 1));
+  return { left: col * step, width: Math.min(columnPx, Math.max(even, minPx)) };
+}
+
+/** 週表示の1件の left・width（CSS）。列の実際の幅が分からなくても weekBlockGeometry と同じになるよう min()/max() で書く */
+export function weekBlockBox(col: number, cols: number, minPx = WEEK_MIN_BLOCK_PX): { left: string; width: string } {
+  if (cols <= 1) return { left: "1px", width: "calc(100% - 3px)" };
+  const even = `${100 / cols}%`;
+  return {
+    left: `calc(min(${even}, (100% - ${minPx}px) / ${cols - 1}) * ${col} + 1px)`,
+    width: `calc(min(100%, max(${even}, ${minPx}px)) - 3px)`,
+  };
+}
+
+/** 週表示の「◯件」のまとめ */
+export interface WeekSummary<T> { startMin: number; endMin: number; items: Array<Placed<T>> }
+
+/** 週表示：WEEK_SUMMARY_COLS 列以上の重なりの塊は1つの「◯件」にまとめ、それ以外はそのまま返す */
+export function splitWeekClusters<T extends { startMin: number; endMin: number }>(placed: Array<Placed<T>>, summaryCols = WEEK_SUMMARY_COLS): { blocks: Array<Placed<T>>; summaries: Array<WeekSummary<T>> } {
+  const blocks: Array<Placed<T>> = [];
+  const byCluster = new Map<number, WeekSummary<T>>();
+  for (const p of placed) {
+    if (p.cols < summaryCols) { blocks.push(p); continue; }
+    const key = p.cluster ?? -1;
+    const s = byCluster.get(key);
+    if (s) {
+      s.startMin = Math.min(s.startMin, p.startMin);
+      s.endMin = Math.max(s.endMin, p.endMin);
+      s.items.push(p);
+    } else {
+      byCluster.set(key, { startMin: p.startMin, endMin: p.endMin, items: [p] });
+    }
+  }
+  return { blocks, summaries: [...byCluster.values()] };
 }
 
 /** 曜日確認用（テスト・表示補助） */

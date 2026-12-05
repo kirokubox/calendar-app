@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { allDayEventsOn, clipToDay, layoutColumns, segmentsForDay } from "../src/layout.js";
+import { allDayEventsOn, clipToDay, layoutColumns, segmentsForDay, splitWeekClusters, weekBlockBox, weekBlockGeometry, WEEK_MIN_BLOCK_PX } from "../src/layout.js";
 import { eventDefaults } from "../src/migrate.js";
 import type { CalendarEvent } from "../src/types.js";
 
@@ -97,4 +97,66 @@ test("列分割：許容幅を超えて重なれば2列", () => {
 test("列分割：短いイベント同士でも同時に始まれば2列", () => {
   const segs = segmentsForDay([ev("a", "2026-10-08T09:00", "2026-10-08T09:03"), ev("b", "2026-10-08T09:00", "2026-10-08T09:04")], "2026-10-08");
   assert.deepEqual(layoutColumns(segs).map((p) => p.cols), [2, 2]);
+});
+
+// v1.7.0 B1：週表示の重なり
+
+test("週表示：広い列では横に均等に並べる", () => {
+  assert.deepEqual(weekBlockGeometry(1, 3, 150), { left: 50, width: 50 });
+  assert.deepEqual(weekBlockGeometry(0, 1, 53), { left: 0, width: 53 });
+});
+
+test("週表示：狭い列（53px・3件）は最小幅26pxを保ってずらして重ねる", () => {
+  const boxes = [0, 1, 2].map((c) => weekBlockGeometry(c, 3, 53));
+  for (const b of boxes) assert.equal(b.width, WEEK_MIN_BLOCK_PX);
+  assert.deepEqual(boxes.map((b) => b.left), [0, 13.5, 27]);
+  // 右端の予定も列からはみ出さない
+  assert.ok(boxes[2].left + boxes[2].width <= 53);
+});
+
+test("週表示：横に並べるかずらすかの境は 列の幅＝列数×最小幅", () => {
+  assert.deepEqual(weekBlockGeometry(1, 2, 52), { left: 26, width: 26 });
+  assert.deepEqual(weekBlockGeometry(1, 2, 51), { left: 25, width: 26 });
+});
+
+test("週表示：CSSは min()/max() で同じ計算を書く", () => {
+  assert.deepEqual(weekBlockBox(0, 1), { left: "1px", width: "calc(100% - 3px)" });
+  const b = weekBlockBox(2, 3);
+  assert.match(b.left, /min\(33\.3+\d*%, \(100% - 26px\) \/ 2\) \* 2/);
+  assert.match(b.width, /max\(33\.3+\d*%, 26px\)/);
+});
+
+test("週表示：4件以上の重なりの塊だけ「◯件」にまとめる", () => {
+  const segs = segmentsForDay([
+    ev("a", "2026-10-08T09:00", "2026-10-08T12:00"),
+    ev("b", "2026-10-08T09:30", "2026-10-08T12:00"),
+    ev("c", "2026-10-08T10:00", "2026-10-08T12:00"),
+    ev("d", "2026-10-08T10:30", "2026-10-08T12:30"),
+    ev("e", "2026-10-08T13:00", "2026-10-08T14:00"),
+    ev("f", "2026-10-08T13:30", "2026-10-08T15:00"),
+  ], "2026-10-08");
+  const { blocks, summaries } = splitWeekClusters(layoutColumns(segs));
+  assert.deepEqual(blocks.map((p) => p.event.id), ["e", "f"]);
+  assert.equal(summaries.length, 1);
+  assert.equal(summaries[0].items.length, 4);
+  assert.equal(summaries[0].startMin, 9 * 60);
+  assert.equal(summaries[0].endMin, 12 * 60 + 30);
+});
+
+test("週表示：3件の重なりはまとめない（ずらして重ねる）", () => {
+  const segs = segmentsForDay([
+    ev("a", "2026-10-08T09:00", "2026-10-08T12:00"),
+    ev("b", "2026-10-08T09:30", "2026-10-08T12:00"),
+    ev("c", "2026-10-08T10:00", "2026-10-08T12:00"),
+  ], "2026-10-08");
+  const { blocks, summaries } = splitWeekClusters(layoutColumns(segs));
+  assert.equal(blocks.length, 3);
+  assert.equal(summaries.length, 0);
+});
+
+test("週表示：列数が同じでも別の塊は別の「◯件」になる", () => {
+  const four = (h: number, p: string) => [0, 1, 2, 3].map((i) => ev(`${p}${i}`, `2026-10-08T${String(h).padStart(2, "0")}:0${i}`, `2026-10-08T${String(h + 1).padStart(2, "0")}:00`));
+  const segs = segmentsForDay([...four(9, "x"), ...four(14, "y")], "2026-10-08");
+  const { summaries } = splitWeekClusters(layoutColumns(segs));
+  assert.equal(summaries.length, 2);
 });

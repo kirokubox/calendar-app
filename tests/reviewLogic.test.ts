@@ -113,8 +113,8 @@ test("親カテゴリ・色カテゴリの階層と、空名の表示", () => {
   const s = computeReview(events, [], WEEK);
   const bd = buildBreakdown(s, settings);
   assert.deepEqual(bd.parents.map((p) => [p.name, p.minutes]), [["睡眠", 480], ["自由時間", 120], ["その他", 60]]);
-  assert.equal(bd.parents[2].children[0].name, "他の色（色4）");
-  assert.equal(categoryName("default", { ...settings, colorLabels: { ...settings.colorLabels, default: "" } }), "他の色（色指定なし）");
+  assert.equal(bd.parents[2].children[0].name, "他の色（サーモン）");
+  assert.equal(categoryName("default", { ...settings, colorLabels: { ...settings.colorLabels, default: "" } }), "他の色（あお）");
   assert.equal(bd.unrecorded.minutes, WEEK_MIN - 660);
   const bar = barSeries(s, { type: "parent", name: "睡眠" }, settings);
   assert.equal(bar[1].minutes, 480);

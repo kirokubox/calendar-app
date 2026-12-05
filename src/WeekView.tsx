@@ -3,7 +3,7 @@ import { WEEK_HOUR_HEIGHT } from "./constants";
 import { parseDateKey, weekdayName, weekendClass } from "./dateUtils";
 import { rangeFromTap, type Range } from "./eventLogic";
 import { holidayName, shortHolidayName } from "./holidays";
-import { allDayEventsOn } from "./layout";
+import { allDayEventsOn, splitWeekClusters } from "./layout";
 import { markersForDay } from "./markerLogic";
 import { isUnconfirmed, layoutDayWithPlans } from "./planLogic";
 import EventBlock, { eventStyle } from "./EventBlock";
@@ -38,7 +38,12 @@ export default function WeekView({
   const columns = useMemo(
     () => dayKeys.map((k) => ({
       key: k,
-      layout: layoutDayWithPlans(events, k, linked, nowLocal),
+      layout: (() => {
+        const l = layoutDayWithPlans(events, k, linked, nowLocal);
+        // 4件以上の重なりは読める幅を保てないので「◯件」にまとめ、押すと日表示へ（v1.7.0）
+        const { blocks, summaries } = splitWeekClusters(l.front);
+        return { back: l.back, front: blocks, summaries };
+      })(),
       allDay: allDayEventsOn(events, k).filter((event) => !(event.kind === "plan" && linked.has(event.id))),
       markers: markersForDay(markers, k),
     })),
@@ -120,6 +125,19 @@ export default function WeekView({
                       nagaraLabels={labelsByEvent.get(seg.event.id) ?? []}
                       onOpen={() => onOpenEvent(seg.event)}
                     />
+                  ))}
+                  {c.layout.summaries.map((sum) => (
+                    <button
+                      key={`sum-${c.key}-${sum.startMin}`}
+                      type="button"
+                      className="event d-week week-summary"
+                      style={{ top: (sum.startMin / 60) * hourHeight, height: Math.max(((sum.endMin - sum.startMin) / 60) * hourHeight - 1, 13), left: "1px", width: "calc(100% - 3px)" }}
+                      onClick={(ev) => { ev.stopPropagation(); onOpenDay(c.key); }}
+                      aria-label={`${sum.items.length}件の重なり。日表示へ`}
+                      title={sum.items.map((p) => displayTitle(p.event)).join("、")}
+                    >
+                      <span className="event-title">{sum.items.length}件</span>
+                    </button>
                   ))}
                   <MarkerPins items={c.markers} hourHeight={hourHeight} mode="dot" onOpen={onOpenMarker} />
                   {c.key === todayKey && <div className="now-line" style={{ top: (nowMin / 60) * hourHeight }}><i /></div>}

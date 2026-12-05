@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import AutoGrowTextarea from "./AutoGrowTextarea";
 import { Icon } from "./Icon";
 import DateField from "./DateField";
 import DateTimeRow from "./DateTimeRow";
 import { COLOR_HEX, COLOR_IDS, FIXED_NAGARA, FIXED_PLACES } from "./constants";
+import { colorDisplayName } from "./colors";
 import { addDays, datePart, formatShortDate, joinLocal, timePart, toLocal, weekdayName } from "./dateUtils";
 import {
   allDayLastDate, autoKind, buildAllDayRange, colorForTitle, colorRecentSuggestions, colorSuggestions, deriveEndDate, isNextDay, peopleSuggestions, placeSuggestions, previousActualPlaces, shiftEnd, startDateKeepingEnd,
@@ -582,7 +584,7 @@ export default function EventModal({
               <button type="button" className="link-btn" onClick={() => setShowOtherColors((v) => !v)} aria-expanded={showOtherColors}>
                 {showOtherColors ? "他の色を閉じる" : "他の色"}
               </button>
-              {showOtherColors && <div className="color-chips">{unnamedIds.map((id) => chip(id, "名前なし"))}</div>}
+              {showOtherColors && <div className="color-chips">{unnamedIds.map((id) => chip(id, colorDisplayName(id)))}</div>}
             </>
           )}
         </div>
@@ -613,10 +615,11 @@ export default function EventModal({
             </div>
             <PlaceInput values={places} onChange={setPlaces} suggestions={placeList} priority={colorPlaces} previous={isRule ? [] : previousActualPlaces(events, start, places)} fixed={FIXED_PLACES} listId="place-suggestions" />
             <label className="field-label" htmlFor="memo-input">メモ</label>
-            <textarea
+            <AutoGrowTextarea
               id="memo-input"
               className="memo-input"
               rows={3}
+              maxHeight="45dvh"
               value={memo}
               placeholder="この出来事に直接ひもづく補足（例：4時半に一度起きた）"
               onChange={(e) => setMemo(e.target.value)}

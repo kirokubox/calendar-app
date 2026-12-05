@@ -163,6 +163,8 @@ export interface Settings {
   hiddenReviewSections?: string[];
   /** 振り返り項目の表示順。古い設定では省略される */
   reviewSectionOrder?: string[];
+  /** マーカーの候補として本人が入れた名前（並び順のまま出す）。無い＝まだ決めていない（v1.7.0より前のデータ）。起動時に migrateMarkerLabels で決まる */
+  markerLabels?: string[];
   /** 仕事の曜日（0=日〜6=土）。無ければ月〜金（v1.3.0） */
   workWeekdays?: number[];
   /** 祝日を休みにするか。無ければ休み（v1.3.0） */

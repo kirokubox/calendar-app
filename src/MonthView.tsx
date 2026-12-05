@@ -17,6 +17,9 @@ interface Props {
 }
 
 /** 月表示：月のグリッド。各日に色付きで最大3件＋「他n件」 */
+/** 月のマスに出す件数（v1.7.0）。題名を2行まで出すので、マスの高さに収まる2件＋「他n件」 */
+const MONTH_CELL_ITEMS = 2;
+
 export default function MonthView({ anchor, weekStartDay, events, linked, todayKey, onOpenDay }: Props) {
   const weeks = useMemo(() => monthGridWeeks(anchor, weekStartDay), [anchor, weekStartDay]);
   const month = anchor.slice(0, 7);
@@ -30,7 +33,7 @@ export default function MonthView({ anchor, weekStartDay, events, linked, todayK
       </div>
       <div className="month-grid" style={{ gridTemplateRows: `repeat(${weeks.length}, 1fr)` }}>
         {weeks.map((week) => week.map((key) => {
-          const { shown, more } = monthCellItems(events, key, 3, linked);
+          const { shown, more } = monthCellItems(events, key, MONTH_CELL_ITEMS, linked);
           const holiday = holidayName(key);
           return (
             <button

@@ -218,6 +218,10 @@ export function validateBackup(value: unknown): ValidationResult {
       (!Array.isArray(value.settings.reviewSectionOrder) || !value.settings.reviewSectionOrder.every((key) => typeof key === "string"))) {
     return { ok: false, reason: "settings.reviewSectionOrder が文字列の配列ではありません" };
   }
+  if (value.settings.markerLabels !== undefined &&
+      (!Array.isArray(value.settings.markerLabels) || !value.settings.markerLabels.every((label) => typeof label === "string"))) {
+    return { ok: false, reason: "settings.markerLabels が文字列の配列ではありません" };
+  }
   if (lastItems !== undefined) {
     if (!Array.isArray(lastItems)) return { ok: false, reason: "settings.lastItems が配列ではありません" };
     for (const [i, x] of lastItems.entries()) {
@@ -238,6 +242,7 @@ export function validateBackup(value: unknown): ValidationResult {
         planOnly: migrated.planOnly,
         ...(migrated.hiddenReviewSections !== undefined ? { hiddenReviewSections: migrated.hiddenReviewSections } : {}),
         ...(migrated.reviewSectionOrder !== undefined ? { reviewSectionOrder: migrated.reviewSectionOrder } : {}),
+        ...(migrated.markerLabels !== undefined ? { markerLabels: migrated.markerLabels } : {}),
         ...workSettingsOf(value.settings),
       },
     },
@@ -289,5 +294,6 @@ export function settingsForRestore(backup: BackupFile, sourceVersion: 1 | 2, cur
     planOnly: current.planOnly,
     hiddenReviewSections: current.hiddenReviewSections,
     reviewSectionOrder: current.reviewSectionOrder,
+    markerLabels: current.markerLabels,
   };
 }

@@ -109,6 +109,16 @@ export interface SearchSummary {
 }
 
 /** 「前回いつ」「何回」。前回は予定を除き、現在以前に始まった記録から選ぶ */
+/**
+ * 結果の並び（v1.7.0）：いま以前に始まった記録を新しい順に先に出し、未来の予定はそのあとに近い順で出す
+ * （繰り返しで作った先の予定が結果の頭を埋めないように）
+ */
+export function orderHitsPastFirst(hits: SearchHit[], nowLocal: string): SearchHit[] {
+  const past = hits.filter((h) => h.start <= nowLocal).sort((a, b) => b.start.localeCompare(a.start) || a.id.localeCompare(b.id));
+  const future = hits.filter((h) => h.start > nowLocal).sort((a, b) => a.start.localeCompare(b.start) || a.id.localeCompare(b.id));
+  return [...past, ...future];
+}
+
 export function summarizeHits(hits: SearchHit[], nowLocal: string): SearchSummary {
   let totalMinutes = 0;
   let last: string | null = null;

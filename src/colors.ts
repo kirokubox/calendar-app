@@ -24,3 +24,13 @@ export function planTextColor(hex: string): string {
   const [r, g, b] = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((v) => Math.round(v * f));
   return `rgb(${r}, ${g}, ${b})`;
 }
+
+/** 色の見た目の名前（番号を名前にしない。v1.7.0・K11）。カテゴリ名とは別 */
+const COLOR_DISPLAY_NAMES: Record<string, string> = {
+  "1": "ラベンダー", "2": "みどり", "3": "むらさき", "4": "サーモン", "5": "きいろ", "6": "オレンジ",
+  "7": "そらいろ", "8": "グレー", "9": "こいあお", "10": "ふかみどり", "11": "あか", default: "あお",
+};
+
+export function colorDisplayName(key: string | null): string {
+  return COLOR_DISPLAY_NAMES[key ?? "default"] ?? "色なし";
+}

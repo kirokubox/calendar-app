@@ -67,6 +67,7 @@
     "tests/photoBackup.test.ts",
     "tests/quickCandidates.test.ts",
     "tests/v150.test.ts",
-    "tests/markerLayout.test.ts"
+    "tests/markerLayout.test.ts",
+    "tests/v170.test.ts"
   ]
 }

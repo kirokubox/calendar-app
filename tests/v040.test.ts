@@ -3,7 +3,7 @@ import test from "node:test";
 import { buildBackup, validateBackup } from "../src/backup.js";
 import { defaultSettings } from "../src/constants.js";
 import { blockLines, titleTokens } from "../src/eventLogic.js";
-import { markerCandidates, markersForDay, markersWithGaps, nextCommuteMarker } from "../src/markerLogic.js";
+import { markerCandidates, markersForDay, markersWithGaps, nextMarkerCandidate } from "../src/markerLogic.js";
 import { eventDefaults, migrateSettings } from "../src/migrate.js";
 import {
   isOngoing, isSession, ongoingSessions, resolveNagara, sessionInterval, sessionLabelsOverlapping, sessionSegmentsForDay, validateSession,
@@ -35,20 +35,9 @@ test("設定：廃止した4日表示は日表示へ移し、知らない値は�
   assert.equal(migrateSettings({ ...defaultSettings(), startView: "five" }).startView, "week");
 });
 
-test("通勤マーカー：平日の最初と、最後に記録した組の次を返す", () => {
-  assert.equal(nextCommuteMarker([], "2026-11-16"), "外出");
-  assert.equal(nextCommuteMarker([mk("a", "家を出た", "2026-11-16T08:00")], "2026-11-16"), "会社着");
-  assert.equal(nextCommuteMarker([
-    mk("a", "家を出た", "2026-11-16T08:00"),
-    mk("x", "開場", "2026-11-16T08:30"),
-    mk("b", "会社着", "2026-11-16T09:00"),
-  ], "2026-11-16"), "会社発");
-  assert.equal(nextCommuteMarker([mk("a", "帰宅", "2026-11-16T20:00")], "2026-11-16"), null);
-});
-
-test("通勤マーカー：土日・祝日に組の記録が無ければ候補を出さない", () => {
-  assert.equal(nextCommuteMarker([], "2026-11-15"), null);
-  assert.equal(nextCommuteMarker([], "2026-11-23"), null);
+test("次の候補：履歴が無ければ出さない（名前を決め打ちしない。v1.7.0）", () => {
+  assert.equal(nextMarkerCandidate([], "2026-11-16"), null);
+  assert.equal(nextMarkerCandidate([mk("a", "出発", "2026-11-16T08:00")], "2026-11-16"), null);
 });
 
 test("ブロックの行数：タイトルは最大3行。足りないときは 時刻→場所→ながら→人の行 の順に省く", () => {

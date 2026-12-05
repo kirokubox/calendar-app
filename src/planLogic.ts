@@ -1,4 +1,5 @@
 // 予定と実績の純粋ロジック（リンク判定・未確定判定・予定通りの複製・変更履歴）。繰り返しは recurrence.ts。
+import { colorDisplayName } from "./colors.js";
 import { addMinutes, datePart, diffMinutes, localFromMinutes, roundTo, timePart, timeToMinutes } from "./dateUtils.js";
 import { clipRangeToDay, clipToDay, layoutColumns, segmentsForDay, type DaySegment, type PlacedSegment } from "./layout.js";
 import { eventDefaults } from "./migrate.js";
@@ -176,7 +177,7 @@ export interface SnapshotDiff {
 function show(field: keyof PlanSnapshot, v: unknown): string {
   if (Array.isArray(v)) return v.length > 0 ? v.join("、") : "（なし）";
   if (field === "allDay") return v ? "終日" : "終日でない";
-  if (field === "colorId") return v === null ? "色なし" : `色${String(v)}`;
+  if (field === "colorId") return v === null ? "色なし" : colorDisplayName(String(v));
   if (field === "status") return v === "cancelled" ? "中止" : "有効";
   if (v === "" || v === null || v === undefined) return "（なし）";
   return String(v);

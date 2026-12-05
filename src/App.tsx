@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { isOffDay } from "./workdayLogic";
-import { COLOR_KEYS, FIXED_MARKERS, FIXED_NAGARA, HOUR_HEIGHT, LANE_WIDTH, WEEK_HOUR_HEIGHT, defaultSettings } from "./constants";
+import { COLOR_KEYS, FIXED_NAGARA, HOUR_HEIGHT, LANE_WIDTH, WEEK_HOUR_HEIGHT, defaultSettings } from "./constants";
 import {
   addDays, addMinutes, addMonths, dateKeyOf, diffMinutes, formatDayLabel, formatMonthLabel, formatShortDate, formatWeekRangeLabel,
   joinLocal, startOfMonth, startOfWeek, timePart, toLocal, weekDayKeys, weekendClass,
@@ -8,7 +8,7 @@ import {
 import { bedtimeSummary, nextPlanInfo } from "./bedtimeLogic";
 import { displayTitle, rangeForPlusButton, rangeFromTap, type Range } from "./eventLogic";
 import { allDayEventsOn } from "./layout";
-import { markerCandidates, markersForDay, nextCommuteMarker } from "./markerLogic";
+import { markerCandidates, markersForDay, migrateMarkerLabels, nextMarkerCandidate } from "./markerLogic";
 import { eventDefaults } from "./migrate";
 import {
   continueRange,
@@ -210,8 +210,15 @@ export default function App() {
   const dayMarkers = useMemo(() => markersForDay(markers, dayKey), [markers, dayKey]);
   const labelsByEvent = useMemo(() => nagaraLabelMap(nagara), [nagara]);
   const running = useMemo(() => ongoingSessions(nagara), [nagara]);
-  const markerLabels = useMemo(() => markerCandidates(FIXED_MARKERS, markers), [markers]);
-  const nextMarkerLabel = useMemo(() => nextCommuteMarker(markers, todayKey, (day) => isOffDay(day, events, settings)), [markers, todayKey, events, settings]);
+  const markerLabels = useMemo(() => markerCandidates(settings.markerLabels ?? [], markers, 6, todayKey), [settings.markerLabels, markers, todayKey]);
+  const nextMarkerLabel = useMemo(() => nextMarkerCandidate(markers, todayKey, (day) => isOffDay(day, events, settings)), [markers, todayKey, events, settings]);
+
+  // 本人前提をなくす移行（v1.7.0・K11）：マーカーの候補がまだ決まっていない設定に1回だけ入れる。復元で無くなったときも同じ
+  useEffect(() => {
+    if (!loaded || settings.markerLabels !== undefined) return;
+    const next = migrateMarkerLabels(settings, markers);
+    void saveSettings(next).then(() => setSettings(next));
+  }, [loaded, settings, markers]);
   // 日表示は今日を開いているとき、週表示は今日を含む週のとき（2026-11-21 本人「週表示でしか基本使ってない」）
   const showsToday = (viewMode === "day" && dayKey === todayKey) || (viewMode === "week" && weekKeys.includes(todayKey));
   const bedtimeInfo = useMemo(
@@ -784,12 +791,12 @@ export default function App() {
 
       {bedtimeInfo && (
         <div className="bedtime-summary">
-          {viewMode === "week" && "今日・"}{bedtimeInfo.passed ? <>就寝予定を過ぎています{!settings.planOnly && running.length > 0 && <span className="bedtime-running">・{running.slice(0, 2).map((n) => n.label).join("・")}{running.length > 2 ? ` ほか${running.length - 2}件` : ""} 記録中</span>}</> : bedtimeInfo.nextPlan ? bedtimeInfo.nextPlan.ongoing ? <>{bedtimeInfo.nextPlan.title} あと{formatDuration(bedtimeInfo.nextPlan.remainingMinutes)}</> : <>次の予定まで あと{formatDuration(bedtimeInfo.nextPlan.remainingMinutes)}（{bedtimeInfo.nextPlan.title}）</> : <>就寝まで あと{formatDuration(bedtimeInfo.remainingMinutes)}</>}
+          今日・{bedtimeInfo.passed ? <>就寝予定を過ぎています{!settings.planOnly && running.length > 0 && <span className="bedtime-running">・{running.slice(0, 2).map((n) => n.label).join("・")}{running.length > 2 ? ` ほか${running.length - 2}件` : ""} 記録中</span>}</> : bedtimeInfo.nextPlan ? bedtimeInfo.nextPlan.ongoing ? <>{bedtimeInfo.nextPlan.title} あと{formatDuration(bedtimeInfo.nextPlan.remainingMinutes)}</> : <>次の予定まで あと{formatDuration(bedtimeInfo.nextPlan.remainingMinutes)}（{bedtimeInfo.nextPlan.title}）</> : <>就寝まで あと{formatDuration(bedtimeInfo.remainingMinutes)}</>}
         </div>
       )}
       {planOnlyNext && (
         <div className="bedtime-summary">
-          {viewMode === "week" && "今日・"}{planOnlyNext.ongoing ? <>{planOnlyNext.title} あと{formatDuration(planOnlyNext.remainingMinutes)}</> : <>次の予定まで あと{formatDuration(planOnlyNext.remainingMinutes)}（{planOnlyNext.title}）</>}
+          今日・{planOnlyNext.ongoing ? <>{planOnlyNext.title} あと{formatDuration(planOnlyNext.remainingMinutes)}</> : <>次の予定まで あと{formatDuration(planOnlyNext.remainingMinutes)}（{planOnlyNext.title}）</>}
         </div>
       )}
 

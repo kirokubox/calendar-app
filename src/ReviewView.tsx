@@ -33,6 +33,17 @@ interface Props {
 
 const KIND_LABEL: Record<PeriodKind, string> = { week: "週", month: "月", year: "年" };
 
+/** 並びを保ったまま、同じキーの行を最初に出た位置へ寄せる（表のグループ見出し用） */
+function groupByFirstAppearance<T>(rows: T[], keyOf: (row: T) => string): T[] {
+  const groups = new Map<string, T[]>();
+  for (const r of rows) {
+    const k = keyOf(r);
+    const g = groups.get(k);
+    if (g) g.push(r); else groups.set(k, [r]);
+  }
+  return [...groups.values()].flat();
+}
+
 /** 振り返り画面：時間構成（円グラフ）・前期間との差・棒グラフ・ながら/場所・未確定の予定 */
 export default function ReviewView({ events, nagara, markers, settings, nowLocal, kind, anchor, onChange, onBack, onOpenEvent, onOpenPerson, onSaveSettings }: Props) {
   const [drill, setDrill] = useState<ParentCategory | null>(null);
@@ -323,9 +334,11 @@ export default function ReviewView({ events, nagara, markers, settings, nowLocal
               <table className="data-table">
                 <thead><tr><th>主行動</th><th>ながら</th><th>時間</th></tr></thead>
                 <tbody>
-                  {stats.cross.map((c) => (
-                    <tr key={`${c.row}-${c.label}`}><td>{nameOf(c.row)}</td><td>{c.label}</td><td>{formatDuration(c.minutes)}</td></tr>
-                  ))}
+                  {/* v1.7.0：同じカテゴリの行をまとめ、カテゴリ名は最初の行だけに出す */}
+                  {groupByFirstAppearance(stats.cross, (c) => c.row).map((c, i, rows) => {
+                    const cont = i > 0 && rows[i - 1].row === c.row;
+                    return <tr key={`${c.row}-${c.label}`}><td>{cont ? "" : nameOf(c.row)}</td><td>{c.label}</td><td>{formatDuration(c.minutes)}</td></tr>;
+                  })}
                 </tbody>
               </table>
             </div>
@@ -388,7 +401,7 @@ export default function ReviewView({ events, nagara, markers, settings, nowLocal
           {topPlaces.length > 10 && <button type="button" className="text-btn" onClick={() => setShowAllPlaces(!showAllPlaces)}>{showAllPlaces ? "上位10件" : `すべて見る（${topPlaces.length}件）`}</button>}
         </section>}
 
-        {visible("travel") && <section style={{ order: sectionOrder.indexOf("travel") + 1 }}>
+        {visible("travel") && travel.some((r) => r.rows.length > 0) && <section style={{ order: sectionOrder.indexOf("travel") + 1 }}>
           <h2>移動（マーカーの組）</h2>
           <p className="hint">始まりと終わりが6時間以内の組だけ数えます。ふだんの1.5倍を超えた回は「寄り道あり」です。</p>
           <div className="table-scroll"><table className="data-table"><thead><tr><th>組</th><th>回数</th><th>平均</th><th>最短</th><th>最長</th><th>寄り道あり</th></tr></thead><tbody>

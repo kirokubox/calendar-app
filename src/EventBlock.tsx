@@ -2,7 +2,7 @@ import { colorHex, planTextColor, textColorOn } from "./colors";
 import { HOUR_HEIGHT } from "./constants";
 import { addDays, parseDateKey, timePart } from "./dateUtils";
 import { blockLines, displayTitle } from "./eventLogic";
-import type { PlacedSegment } from "./layout";
+import { weekBlockBox, type PlacedSegment } from "./layout";
 import type { PlanVariant } from "./planLogic";
 import type { CalendarEvent } from "./types";
 import { parsePlace } from "./placeLogic";
@@ -77,12 +77,16 @@ export default function EventBlock({ seg, dayKey, nagaraLabels, density = "day",
   const title = lines.peopleLine ? e.title : displayTitle(e);
   // 実績と重なる未確定の予定（v0.10.0）は、実績の幅を削らず、右端の細い印として前に出す（押すと予定を開いて確定できる）
   const strip = variant === "unconfirmed";
+  // 週表示（v1.7.0）：狭い列で横に割ると1件が17pxほどになり題名が縦に1文字ずつ並ぶため、最小の幅を保ってずらして重ねる
+  const weekBox = density === "week" && !strip ? weekBlockBox(seg.col, seg.cols) : null;
   const style = {
     ...eventStyle(e),
     top,
     height,
-    left: strip ? "calc(100% - 12px)" : `calc(${(seg.col / seg.cols) * 100}% + 1px)`,
-    width: strip ? "10px" : `calc(${100 / seg.cols}% - 3px)`,
+    left: strip ? "calc(100% - 12px)" : weekBox ? weekBox.left : `calc(${(seg.col / seg.cols) * 100}% + 1px)`,
+    width: strip ? "10px" : weekBox ? weekBox.width : `calc(${100 / seg.cols}% - 3px)`,
+    // ずらして重ねるとき、後ろの列が上に載る（左端の色の帯で「ほかにもある」が分かる）
+    ...(weekBox && seg.cols > 1 && !back ? { zIndex: 1 + seg.col } : {}),
     "--lh": `${metrics.line}px`,
   } as React.CSSProperties;
   const label = `${strip ? "未確定の予定：" : ""}${displayTitle(e)}${plus ? ` ${plus}` : ""}${placeText ? ` 場所：${placeText}` : ""} ${timeLabel}${fromPlan ? "（もとは予定）" : ""}`;

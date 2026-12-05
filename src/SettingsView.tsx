@@ -1,6 +1,8 @@
 import { useRef, useState } from "react";
+import AutoGrowTextarea from "./AutoGrowTextarea";
 import { backupFileName, buildBackup, summarizeBackup, validateBackup, type BackupSummary } from "./backup";
 import { APP_VERSION, COLOR_HEX, COLOR_IDS, PARENT_CATEGORIES } from "./constants";
+import { colorDisplayName } from "./colors";
 import { dateKeyOf, isDateKey, parseDateKey, timePart, toLocal, weekdayName } from "./dateUtils";
 import AiMarkdownSettings from "./AiMarkdownSettings";
 import IcsExportSettings from "./IcsExportSettings";
@@ -120,8 +122,8 @@ export default function SettingsView({
   const fileRef = useRef<HTMLInputElement>(null);
 
   const rows: Array<{ key: string; name: string }> = [
-    { key: "default", name: "色指定なし" },
-    ...COLOR_IDS.map((id) => ({ key: id, name: `色${id}` })),
+    { key: "default", name: "色なし" },
+    ...COLOR_IDS.map((id) => ({ key: id, name: colorDisplayName(id) })),
   ];
 
   const saveLabels = async () => {
@@ -311,10 +313,11 @@ export default function SettingsView({
               <li key={r.key}>
                 <i className="dot" style={{ background: COLOR_HEX[r.key] }} />
                 <span className="label-name">{r.name}</span>
-                <input
-                  type="text"
+                <AutoGrowTextarea
+                  singleLine
+                  className="label-input"
                   value={labels[r.key] ?? ""}
-                  placeholder="（名前なし）"
+                  placeholder="（カテゴリ名を入れる）"
                   maxLength={30}
                   onChange={(e) => { setLabels({ ...labels, [r.key]: e.target.value }); setLabelMessage(""); }}
                   aria-label={`${r.name}のカテゴリ名`}
@@ -330,7 +333,7 @@ export default function SettingsView({
 
         {screen === "parents" && <section>
           <p className="hint">色ごとに、振り返りで使う親カテゴリ（睡眠・生活・仕事・自由時間・その他）を選びます。</p>
-          <ul className="label-list">
+          <ul className="label-list parents-list">
             {rows.map((r) => (
               <li key={r.key}>
                 <i className="dot" style={{ background: COLOR_HEX[r.key] }} />

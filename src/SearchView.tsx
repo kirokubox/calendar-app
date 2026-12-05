@@ -7,7 +7,7 @@ import { displayTitle } from "./eventLogic";
 import { buildLastRows, lastDateLabel } from "./lastLogic";
 import { categoryName, colorKeyOf, formatDuration } from "./reviewLogic";
 import {
-  SEARCH_FIELD_LABEL, daysAgoLabel, searchAll, summarizeHits, type SearchField, type SearchHit, type SearchKindFilter, type SearchQuery,
+  SEARCH_FIELD_LABEL, daysAgoLabel, orderHitsPastFirst, searchAll, summarizeHits, type SearchField, type SearchHit, type SearchKindFilter, type SearchQuery,
 } from "./searchLogic";
 import type { CalendarEvent, Marker, Nagara, Settings } from "./types";
 
@@ -43,11 +43,13 @@ function whenOf(h: SearchHit): string {
   return `${day} ${timePart(h.start)}〜${sameDay ? "" : `${formatShortDate(datePart(h.end))} `}${timePart(h.end)}`;
 }
 
-/** 検索画面：タイトル・人・場所・ながら・カテゴリ・メモを横断し、新しい順のカードで出す。前回日と回数も出す */
+/** 検索画面：タイトル・人・場所・ながら・カテゴリ・メモを横断し、過去の記録を新しい順に、未来の予定を後ろに出す。前回日と回数も出す */
 export default function SearchView({ events, nagara, markers, settings, nowLocal, query, onQuery, onBack, onEditLastItems, onOpenEvent, onOpenSession, onOpenMarker }: Props) {
   const [limit, setLimit] = useState(PAGE);
   const hits = useMemo(() => searchAll(events, nagara, markers, settings, query), [events, nagara, markers, settings, query]);
   const summary = useMemo(() => summarizeHits(hits, nowLocal), [hits, nowLocal]);
+  // 過去の記録を先に、未来の予定は後ろに（v1.7.0）
+  const ordered = useMemo(() => orderHitsPastFirst(hits, nowLocal), [hits, nowLocal]);
   const set = (patch: Partial<SearchQuery>) => { setLimit(PAGE); onQuery({ ...query, ...patch }); };
   const active = query.text.trim() !== "" || query.from !== "" || query.to !== "";
   // 言葉も期間も空のときだけ計算する（項目ごとに全件を見るので、検索中は計算しない）
@@ -120,7 +122,8 @@ export default function SearchView({ events, nagara, markers, settings, nowLocal
                         <span className="last-when">
                           {r.last ? `${daysAgoLabel(r.last.daysAgo)}（${lastDateLabel(datePart(r.last.start), nowLocal)}）` : "まだ記録がありません"}
                         </span>
-                        {r.item.targetDays !== null && <span className="last-target">目安 {r.item.targetDays}日{r.over ? "を超えています" : ""}</span>}
+                        {/* 2行目は目安。目安が無い行も同じ2行の形にそろえる（v1.7.0） */}
+                        <span className="last-target">{r.item.targetDays !== null ? `目安 ${r.item.targetDays}日${r.over ? "を超えています" : ""}` : "目安なし"}</span>
                       </button>
                     </li>
                   ))}
@@ -140,7 +143,7 @@ export default function SearchView({ events, nagara, markers, settings, nowLocal
             </div>
             {hits.length === 0 && <p className="hint">見つかりませんでした。</p>}
             <ul className="search-list">
-              {hits.slice(0, limit).map((h) => {
+              {ordered.slice(0, limit).map((h) => {
                 if (h.type === "event") {
                   const e = h.event;
                   return (

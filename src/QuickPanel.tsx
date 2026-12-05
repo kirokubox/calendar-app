@@ -38,6 +38,7 @@ export default function QuickPanel({ markerCandidates, nextMarkerCandidate, sess
             <strong>{nextMarkerCandidate}</strong>
           </button>
         )}
+        {markerCandidates.length === 0 && !nextMarkerCandidate && <p className="hint">名前を入れて記録すると、次から候補に出ます</p>}
         <div className="quick-list">
           {markerCandidates.filter((label) => label !== nextMarkerCandidate).map((label) => (
             <button key={label} type="button" className="quick solid" onClick={() => onMarker(label)}>{label}</button>

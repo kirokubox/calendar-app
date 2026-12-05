@@ -95,6 +95,8 @@ export function migrateSettings(raw: unknown): Settings {
       ? { hiddenReviewSections: raw.hiddenReviewSections as string[] } : {}),
     ...(Array.isArray(raw.reviewSectionOrder) && raw.reviewSectionOrder.every((key) => typeof key === "string")
       ? { reviewSectionOrder: raw.reviewSectionOrder as string[] } : {}),
+    ...(Array.isArray(raw.markerLabels) && raw.markerLabels.every((label) => typeof label === "string")
+      ? { markerLabels: raw.markerLabels as string[] } : {}),
     ...workSettingsOf(raw),
   };
 }
