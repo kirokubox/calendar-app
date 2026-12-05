@@ -161,6 +161,8 @@ export interface Settings {
   planOnly?: boolean;
   /** 振り返り画面で隠す節。無い古い設定は表示モードの既定値を使う */
   hiddenReviewSections?: string[];
+  /** 振り返り項目の表示順。古い設定では省略される */
+  reviewSectionOrder?: string[];
   /** 仕事の曜日（0=日〜6=土）。無ければ月〜金（v1.3.0） */
   workWeekdays?: number[];
   /** 祝日を休みにするか。無ければ休み（v1.3.0） */

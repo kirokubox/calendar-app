@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import type { PointerEvent } from "react";
 import { COLOR_KEYS, PARENT_CATEGORIES, PARENT_COLORS } from "./constants";
 import { formatShortDate } from "./dateUtils";
 import { displayTitle } from "./eventLogic";
@@ -6,7 +7,7 @@ import { Icon } from "./Icon";
 import { travelPairSummaries } from "./markerLogic";
 import { monthlyTrend, yearMonths, yearPeople, yearPlaces } from "./yearLogic";
 import { PieChart, StackedBarChart, StackedDetailPanel, type PieSlice } from "./ReviewCharts";
-import { availableReviewSections, hiddenReviewSections, isReviewSectionVisible } from "./reviewSections";
+import { availableReviewSections, hiddenReviewSections, isReviewSectionVisible, moveReviewSection, reviewSectionOrder, REVIEW_SECTIONS } from "./reviewSections";
 import {
   DEFAULT_BAR_TARGET, barTargetId, buildBreakdown, minutesPerDay, buildDiffRows, categoryName, computeReview, formatDuration, formatPercent, formatShare,
   detailColor, equivalentPreviousCutoff, formatSigned, parentOf, periodCutoff, periodLabel, periodOf, planOnlyReviewEvents, shiftPeriod, stackedBarSeries,
@@ -41,6 +42,15 @@ export default function ReviewView({ events, nagara, markers, settings, nowLocal
   const [showAllPeople, setShowAllPeople] = useState(false);
   const [showAllPlaces, setShowAllPlaces] = useState(false);
   const [editingSections, setEditingSections] = useState(false);
+  const [sectionOrder, setSectionOrder] = useState(() => reviewSectionOrder(settings.reviewSectionOrder));
+  const sectionOrderRef = useRef(sectionOrder);
+  const draggedSection = useRef<string | null>(null);
+  const [dropTarget, setDropTarget] = useState<string | null>(null);
+  useEffect(() => {
+    const next = reviewSectionOrder(settings.reviewSectionOrder);
+    sectionOrderRef.current = next;
+    setSectionOrder(next);
+  }, [settings.reviewSectionOrder]);
   // 推移グラフで押した日・月（v1.5.0）。期間や対象を切り替えたら外れるよう、そのときの条件ごと覚える
   const [trendPick, setTrendPick] = useState<{ ctx: string; date: string } | null>(null);
   const [nagaraPick, setNagaraPick] = useState<{ ctx: string; date: string } | null>(null);
@@ -105,6 +115,24 @@ export default function ReviewView({ events, nagara, markers, settings, nowLocal
     const current = hiddenReviewSections(settings);
     const next = current.includes(key) ? current.filter((item) => item !== key) : [...current, key];
     void onSaveSettings({ ...settings, hiddenReviewSections: next });
+  };
+  const onOrderPointerMove = (event: PointerEvent<HTMLButtonElement>) => {
+    if (!draggedSection.current) return;
+    const target = document.elementFromPoint(event.clientX, event.clientY)?.closest<HTMLElement>("[data-review-key]")?.dataset.reviewKey;
+    setDropTarget(target && target !== draggedSection.current ? target : null);
+  };
+  const onOrderPointerUp = (event: PointerEvent<HTMLButtonElement>) => {
+    const from = draggedSection.current;
+    if (!from) return;
+    const target = document.elementFromPoint(event.clientX, event.clientY)?.closest<HTMLElement>("[data-review-key]")?.dataset.reviewKey;
+    event.currentTarget.releasePointerCapture(event.pointerId);
+    draggedSection.current = null;
+    setDropTarget(null);
+    if (!target || target === from) return;
+    const next = moveReviewSection(sectionOrderRef.current, from, target);
+    sectionOrderRef.current = next;
+    setSectionOrder(next);
+    void onSaveSettings({ ...settings, reviewSectionOrder: next });
   };
 
   // 人・場所の「除く／含める」（v1.0.0で上の段から各節の中へ移した。本人「人と場所を含めるの機能の違い意味がわかんない」）
@@ -216,7 +244,7 @@ export default function ReviewView({ events, nagara, markers, settings, nowLocal
           </p>
         </section>
 
-        {visible("diff") && <section>
+        {visible("diff") && <section style={{ order: sectionOrder.indexOf("diff") + 1 }}>
           <h2>前期間との差</h2>
           <p className="hint">前期間：{periodLabel(prevPeriod)}{partialPeriod ? "（今期と同じ経過時間まで）" : ""}</p>
           <div className="table-scroll">
@@ -238,7 +266,7 @@ export default function ReviewView({ events, nagara, markers, settings, nowLocal
           </div>
         </section>}
 
-        {visible("trend") && <section>
+        {visible("trend") && <section style={{ order: sectionOrder.indexOf("trend") + 1 }}>
           <h2>{kind === "year" ? "月ごとの推移" : "日ごとの推移"}</h2>
           <div className="trend-target">
             {/* 標準の選択欄をやめ、押して選ぶチップにした（v1.3.0）。1段目で大きな区分、2段目でその中の色を選ぶ */}
@@ -267,7 +295,7 @@ export default function ReviewView({ events, nagara, markers, settings, nowLocal
           <p className="hint">主行動のみ。日をまたぐ予定は0時で分けて数えます。{kind === "year" ? "月" : "日"}を押すと、その{kind === "year" ? "月" : "日"}の内訳が出ます。</p>
         </section>}
 
-        {visible("nagara") && <section>
+        {visible("nagara") && <section style={{ order: sectionOrder.indexOf("nagara") + 1 }}>
           <h2>ながら・重なり</h2>
           <h3>ながら（ラベル別の合計・日ごとの推移）</h3>
           {stats.nagaraTotals.length === 0 ? <p className="hint">この期間のながらはありません。</p> : (
@@ -318,7 +346,7 @@ export default function ReviewView({ events, nagara, markers, settings, nowLocal
           )}
         </section>}
 
-        {visible("place") && <section>
+        {visible("place") && <section style={{ order: sectionOrder.indexOf("place") + 1 }}>
           <h2>場所</h2>
           <h3>場所の大分類ごとの時間</h3>
           <p className="hint">入力で選んだ大分類でまとめます（家・職場・移動は自動）。</p>
@@ -360,7 +388,7 @@ export default function ReviewView({ events, nagara, markers, settings, nowLocal
           {topPlaces.length > 10 && <button type="button" className="text-btn" onClick={() => setShowAllPlaces(!showAllPlaces)}>{showAllPlaces ? "上位10件" : `すべて見る（${topPlaces.length}件）`}</button>}
         </section>}
 
-        {visible("travel") && <section>
+        {visible("travel") && <section style={{ order: sectionOrder.indexOf("travel") + 1 }}>
           <h2>移動（マーカーの組）</h2>
           <p className="hint">始まりと終わりが6時間以内の組だけ数えます。ふだんの1.5倍を超えた回は「寄り道あり」です。</p>
           <div className="table-scroll"><table className="data-table"><thead><tr><th>組</th><th>回数</th><th>平均</th><th>最短</th><th>最長</th><th>寄り道あり</th></tr></thead><tbody>
@@ -371,7 +399,7 @@ export default function ReviewView({ events, nagara, markers, settings, nowLocal
           </tbody></table></div>)}
         </section>}
 
-        {visible("people") && <section>
+        {visible("people") && <section style={{ order: sectionOrder.indexOf("people") + 1 }}>
           <h2>人</h2>
           {routineFilter}
           <p className="hint">人を入れた{settings.planOnly ? "予定" : "実績"}を人ごとにまとめます。名前を押すと、その人との記録を開きます。</p>
@@ -395,7 +423,7 @@ export default function ReviewView({ events, nagara, markers, settings, nowLocal
           {topPeople.length > 10 && <button type="button" className="text-btn" onClick={() => setShowAllPeople(!showAllPeople)}>{showAllPeople ? "上位10件" : `すべて見る（${topPeople.length}件）`}</button>}
         </section>}
 
-        {visible("unconfirmed") && <section>
+        {visible("unconfirmed") && <section style={{ order: sectionOrder.indexOf("unconfirmed") + 1 }}>
           <h2>未確定の予定（{unconfirmed.length}件）</h2>
           {unconfirmed.length === 0 ? <p className="hint">この期間に未確定の予定はありません。</p> : (
             <ul className="unconfirmed-list">
@@ -411,9 +439,18 @@ export default function ReviewView({ events, nagara, markers, settings, nowLocal
           )}
         </section>}
 
-        <section className="review-section-choices">
+        <section className="review-section-choices" style={{ order: 8 }}>
           <button type="button" className="review-choice-trigger" onClick={() => setEditingSections(!editingSections)}>表示する項目<Icon name="chevron-right" size={16} /></button>
-          {editingSections && <div className="review-choice-list">{availableReviewSections(settings).map(([key, label]) => <button type="button" key={key} className="review-choice-row" aria-pressed={visible(key)} onClick={() => toggleSection(key)}><span>{label}</span><span>{visible(key) ? "オン" : "オフ"}</span></button>)}</div>}
+          {editingSections && <div className="review-choice-list">
+            {sectionOrder.filter((key) => availableReviewSections(settings).some(([item]) => item === key)).map((key) => {
+              const label = REVIEW_SECTIONS.find(([item]) => item === key)?.[1] ?? key;
+              return <div className={`review-order-row${dropTarget === key ? " drop-target" : ""}`} data-review-key={key} key={key}>
+                <button type="button" className="review-choice-row" aria-pressed={visible(key)} onClick={() => toggleSection(key)}><span>{label}</span><span>{visible(key) ? "オン" : "オフ"}</span></button>
+                <button type="button" className="review-drag-handle" aria-label={`${label}を並べ替える`} onPointerDown={(event) => { draggedSection.current = key; event.currentTarget.setPointerCapture(event.pointerId); }} onPointerMove={onOrderPointerMove} onPointerUp={onOrderPointerUp} onPointerCancel={() => { draggedSection.current = null; setDropTarget(null); }}>≡</button>
+              </div>;
+            })}
+            <button type="button" className="review-order-reset" onClick={() => { const next = reviewSectionOrder(); sectionOrderRef.current = next; setSectionOrder(next); void onSaveSettings({ ...settings, reviewSectionOrder: undefined }); }}>最初の並びに戻す</button>
+          </div>}
         </section>
       </div>
     </div>

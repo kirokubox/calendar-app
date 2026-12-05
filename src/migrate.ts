@@ -93,6 +93,8 @@ export function migrateSettings(raw: unknown): Settings {
     planOnly: raw.planOnly === true,
     ...(Array.isArray(raw.hiddenReviewSections) && raw.hiddenReviewSections.every((key) => typeof key === "string")
       ? { hiddenReviewSections: raw.hiddenReviewSections as string[] } : {}),
+    ...(Array.isArray(raw.reviewSectionOrder) && raw.reviewSectionOrder.every((key) => typeof key === "string")
+      ? { reviewSectionOrder: raw.reviewSectionOrder as string[] } : {}),
     ...workSettingsOf(raw),
   };
 }

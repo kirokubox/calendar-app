@@ -6,6 +6,24 @@ export const REVIEW_SECTIONS = [
   ["people", "人"], ["unconfirmed", "未確定の予定"],
 ] as const;
 
+/** 未設定や古い・将来の保存値を既定の順で補う。 */
+export function reviewSectionOrder(saved?: readonly string[]): string[] {
+  const defaults = REVIEW_SECTIONS.map(([key]) => key);
+  const known = new Set<string>(defaults);
+  const order = [...new Set((saved ?? []).filter((key) => known.has(key)))];
+  return [...order, ...defaults.filter((key) => !order.includes(key))];
+}
+
+export function moveReviewSection(order: readonly string[], from: string, to: string): string[] {
+  const next = reviewSectionOrder(order);
+  const source = next.indexOf(from);
+  const target = next.indexOf(to);
+  if (source < 0 || target < 0 || source === target) return next;
+  next.splice(source, 1);
+  next.splice(target, 0, from);
+  return next;
+}
+
 const PLAN_ONLY_VISIBLE = new Set(["trend", "place", "people"]);
 
 export function availableReviewSections(settings: Settings) {

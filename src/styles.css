@@ -221,6 +221,12 @@ button { cursor: pointer; }
 .setting-row:active, .review-choice-row:active, .review-choice-trigger:active { background: var(--kb-surface-2); }
 .setting-row-name, .review-choice-row span:first-child { flex: 1; min-width: 0; }
 .setting-row-value, .review-choice-row span:last-child { color: var(--kb-text-2); font-size: var(--kb-fs-s); text-align: right; }
+.review-order-row { display: flex; align-items: stretch; border-top: 1px solid var(--kb-line); }
+.review-order-row.drop-target { background: var(--kb-accent-soft); }
+.review-order-row .review-choice-row { flex: 1; min-width: 0; border-top: 0; }
+.review-drag-handle { flex: none; width: 44px; border: 0; background: transparent; color: var(--kb-text-2); font-size: 25px; cursor: grab; touch-action: none; }
+.review-drag-handle:active { cursor: grabbing; background: var(--kb-surface-2); }
+.review-order-reset { display: block; margin: var(--kb-space-2) auto 0; padding: var(--kb-space-2); border: 0; background: transparent; color: var(--kb-accent-strong); }
 /* 設定：一般アプリの形（v1.2.0）。オン・オフはその場のスイッチ、選ぶものは一覧、説明はまとまりの下に小さく */
 .settings-menu h2 { color: var(--kb-text-2); font-size: var(--kb-fs-s); font-weight: 600; }
 .settings-foot { margin: 6px var(--kb-space-4) 0; color: var(--kb-text-2); font-size: var(--kb-fs-xs); line-height: 1.5; }
