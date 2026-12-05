@@ -89,7 +89,7 @@ export default function NagaraChips({ drafts, onChange, suggestions, eventStart,
           type="text"
           value={text}
           list="nagara-label-suggestions"
-          placeholder="自由入力"
+          placeholder="ながら"
           aria-label="ながらを追加"
           onChange={(e) => setText(e.target.value)}
           onBlur={() => add(text)}

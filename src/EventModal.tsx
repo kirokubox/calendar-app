@@ -57,6 +57,7 @@ interface Props {
   now: string;
   onSave: (event: CalendarEvent, drafts: NagaraDraft[], scope: EditScope, photos: StoredPhoto[]) => Promise<void>;
   onSaveRule?: (rule: RecurrenceRule) => Promise<void>;
+  onDeleteRule?: (rule: RecurrenceRule, deleteFuture: boolean) => Promise<void>;
   onDelete: (id: string) => Promise<void>;
   onAsPlanned: (plan: CalendarEvent) => Promise<void>;
   onCancelPlan: (plan: CalendarEvent, reason: string) => Promise<void>;
@@ -94,9 +95,10 @@ function sortedLabels(drafts: NagaraDraft[]): string {
 
 export default function EventModal({
   mode, event, session, range, initialTab, sessionOngoing, keepEnd = false, template, revisions, linkedActualCount, planOfActual, rule, occurrenceRule, events, nagara, settings, now,
-  onSave, onSaveRule, onDelete, onAsPlanned, onCancelPlan, onUncancelPlan, onRecordActual, onSaveSession, onDeleteSession, onClose,
+  onSave, onSaveRule, onDeleteRule, onDelete, onAsPlanned, onCancelPlan, onUncancelPlan, onRecordActual, onSaveSession, onDeleteSession, onClose,
 }: Props) {
   const isRule = mode === "rule" && rule != null;
+  const ruleEditing = isRule && (rule.title !== "" || rule.generatedDates.length > 0);
   const editing = mode === "edit" && event !== null;
   const [tab, setTab] = useState<ModalTab>(mode === "session" ? "session" : initialTab);
   // 編集なら元のイベント、「実績を入力」なら元の予定の内容を初期値にする
@@ -157,17 +159,13 @@ export default function EventModal({
   const savingRef = useRef(false);
   const [saveError, setSaveError] = useState("");
   const [sessionDirty, setSessionDirty] = useState(false);
+  const [typedDirty, setTypedDirty] = useState(false);
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
 
-  const eventFormSnapshot = JSON.stringify({
-    title, people, places, memo, subcategory, drafts, allDay, startDate, startTime, endDate, endTime, lastDate,
-    colorId, kindChoice, weekdays, ruleStart, ruleEnd, excludeHolidays, cancelReason,
-  });
-  const initialEventFormSnapshot = useRef(eventFormSnapshot);
-  const eventDirty = eventFormSnapshot !== initialEventFormSnapshot.current;
   const requestPassiveClose = useCallback(() => {
-    if ((eventDirty || sessionDirty) && !window.confirm("閉じると入力が消えます。閉じますか？")) return;
+    if (typedDirty || sessionDirty) { setConfirmDiscard(true); return; }
     onClose();
-  }, [eventDirty, onClose, sessionDirty]);
+  }, [typedDirty, onClose, sessionDirty]);
 
   const suggestions = useMemo(() => titleSuggestions(events), [events]);
   const peopleList = useMemo(() => peopleSuggestions(events), [events]);
@@ -398,6 +396,19 @@ export default function EventModal({
     }
   };
 
+  const handleDeleteRule = async () => {
+    if (!ruleEditing || !rule || !onDeleteRule || busy) return;
+    const deleteFuture = window.confirm("ルールと一緒に、今日以降の未編集予定も削除しますか？\n\nOK：ルール＋未来の未編集予定\nキャンセル：次の確認でルールだけ削除できます");
+    if (!deleteFuture && !window.confirm("ルールだけ削除しますか？\n作成済みの予定は残ります。")) return;
+    setBusy(true);
+    try {
+      await onDeleteRule(rule, deleteFuture);
+    } catch (e) {
+      setSaveError(e instanceof Error ? e.message : "削除できませんでした");
+      setBusy(false);
+    }
+  };
+
   /** 予定の操作（予定通り・キャンセル・取り消し）を実行する */
   const runPlanAction = async (action: () => Promise<void>) => {
     if (busy) return;
@@ -437,10 +448,13 @@ export default function EventModal({
     );
   };
 
-  const heading = isRule ? (rule.title === "" && rule.generatedDates.length === 0 ? "繰り返し予定を追加" : "繰り返し予定を編集") : editing || mode === "session" ? "編集" : "新規作成";
+  const heading = isRule ? (rule.title === "" && rule.generatedDates.length === 0 ? "繰り返し予定を追加" : "繰り返し予定を編集") : editing || mode === "session" ? "編集" : "予定を追加";
 
   return (
-    <div className="modal-backdrop" {...backdrop}>
+    <div className="modal-backdrop" {...backdrop} onInputCapture={(e) => {
+      const target = e.target;
+      if (target instanceof HTMLTextAreaElement || (target instanceof HTMLInputElement && ["text", "number", "search"].includes(target.type))) setTypedDirty(true);
+    }}>
       <div className="sheet" role="dialog" aria-modal="true" aria-label={heading}>
         <div className="sheet-head">
           <h2>{heading}</h2>
@@ -451,8 +465,8 @@ export default function EventModal({
 
         {mode === "new" && !settings.planOnly && (
           <div className="segmented tabs" role="tablist" aria-label="入力の種類">
-            <button type="button" role="tab" aria-selected={tab === "event"} className={tab === "event" ? "on" : ""} onClick={() => setTab("event")}>イベント</button>
-            <button type="button" role="tab" aria-selected={tab === "session"} className={tab === "session" ? "on" : ""} onClick={() => setTab("session")}>ながらセッション</button>
+            <button type="button" role="tab" aria-selected={tab === "event"} className={tab === "event" ? "on" : ""} onClick={() => setTab("event")}>予定・実績</button>
+            <button type="button" role="tab" aria-selected={tab === "session"} className={tab === "session" ? "on" : ""} onClick={() => setTab("session")}>ながら</button>
           </div>
         )}
 
@@ -460,21 +474,21 @@ export default function EventModal({
         <div className="pane" hidden={tab !== "event"}>
         {isPlan && event.status === "cancelled" && (
           <>
-            <p className="cancel-note">この予定はキャンセルされています{event.cancelReason ? `（理由：${event.cancelReason}）` : ""}</p>
+            <p className="cancel-note">この予定は中止されています{event.cancelReason ? `（理由：${event.cancelReason}）` : ""}</p>
             <div className="plan-actions">
-              <button type="button" className="secondary-btn" disabled={busy} onClick={() => runPlanAction(() => onUncancelPlan(event))}>キャンセルを取り消す</button>
+              <button type="button" className="secondary-btn" disabled={busy} onClick={() => runPlanAction(() => onUncancelPlan(event))}>中止を取り消す</button>
             </div>
           </>
         )}
         {isPlan && event.status === "active" && (
           <div className="plan-actions">
-            {!settings.planOnly && <button type="button" className="primary-btn" disabled={busy} onClick={() => runPlanAction(() => onAsPlanned(event))}>予定通り</button>}
-            {!settings.planOnly && <button type="button" className="secondary-btn" disabled={busy} onClick={() => onRecordActual(event)}>実績を入力</button>}
-            <button type="button" className="secondary-btn" disabled={busy} onClick={() => setShowCancel((v) => !v)} aria-expanded={showCancel}>キャンセル</button>
+            {!settings.planOnly && <button type="button" className="primary-btn" disabled={busy} onClick={() => runPlanAction(() => onAsPlanned(event))}>予定どおり</button>}
+            {!settings.planOnly && <button type="button" className="secondary-btn" disabled={busy} onClick={() => onRecordActual(event)}>実績入力</button>}
+            <button type="button" className="secondary-btn" disabled={busy} onClick={() => setShowCancel((v) => !v)} aria-expanded={showCancel}>中止</button>
             {showCancel && (
               <div className="plan-reason">
-                <input type="text" placeholder="理由（任意）" value={cancelReason} onChange={(e) => setCancelReason(e.target.value)} aria-label="キャンセルの理由" />
-                <button type="button" className="danger-btn" disabled={busy} onClick={() => runPlanAction(() => onCancelPlan(event, cancelReason))}>キャンセルする</button>
+                <input type="text" placeholder="理由（任意）" value={cancelReason} onChange={(e) => setCancelReason(e.target.value)} aria-label="中止の理由" />
+                <button type="button" className="danger-btn" disabled={busy} onClick={() => runPlanAction(() => onCancelPlan(event, cancelReason))}>中止</button>
               </div>
             )}
             {linkedActualCount > 0 && <span className="hint">この予定に実績が {linkedActualCount} 件あります</span>}
@@ -661,8 +675,9 @@ export default function EventModal({
         {error && title.trim() !== "" && <p className="notice error" role="alert">{error}</p>}
         {saveError && <p className="notice error" role="alert">{saveError}</p>}
 
-        {editing && <div className="sheet-extra"><button type="button" className="danger-btn" onClick={handleDelete} disabled={busy}>削除</button></div>}
-        <div className="sheet-actions">
+        <div className={`sheet-actions${editing || ruleEditing ? " split" : ""}`}>
+          {editing && <button type="button" className="secondary-btn danger-text" onClick={handleDelete} disabled={busy}>削除</button>}
+          {ruleEditing && <button type="button" className="secondary-btn danger-text" onClick={handleDeleteRule} disabled={busy}>削除</button>}
           <button type="button" className="primary-btn" onClick={handleSave} disabled={!!error || busy || photoBusy || !!askScope}>保存</button>
         </div>
         </div>
@@ -688,7 +703,13 @@ export default function EventModal({
             <button type="button" className="secondary-btn" disabled={busy} onClick={() => saveWithScope("single")}>この予定だけ</button>
             <button type="button" className="primary-btn" disabled={busy || followingBlockedReason !== null} onClick={() => saveWithScope("following")}>この日以降</button>
             <p className="hint">{followingBlockedReason ?? "この予定と、今日以降の未編集の予定を同じ内容にします。"}</p>
-            <button type="button" className="text-btn" disabled={busy} onClick={() => setAskScope(null)}>やめる</button>
+            <button type="button" className="text-btn" disabled={busy} onClick={() => setAskScope(null)}>キャンセル</button>
+          </div>
+        </div>}
+        {confirmDiscard && <div className="scope-overlay">
+          <div className="scope-choice" role="alertdialog" aria-modal="true" aria-label="入力を破棄">
+            <p>入力した内容を破棄しますか？</p>
+            <div className="inline-actions"><button type="button" className="secondary-btn" onClick={() => setConfirmDiscard(false)}>キャンセル</button><button type="button" className="danger-btn" onClick={onClose}>破棄</button></div>
           </div>
         </div>}
       </div>

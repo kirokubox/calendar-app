@@ -144,7 +144,7 @@ export default function ReviewView({ events, nagara, markers, settings, nowLocal
       </header>
 
       <div className="settings-body review-body">
-        {settings.planOnly && <p className="hint">予定で数えています（キャンセルした予定を除く）。</p>}
+        {settings.planOnly && <p className="hint">予定で数えています（中止した予定を除く）。</p>}
         {kind === "year" && <section>
           <h2>12か月の時間構成</h2>
           <div className="year-months">
@@ -167,7 +167,7 @@ export default function ReviewView({ events, nagara, markers, settings, nowLocal
         <section>
           <h2>時間構成{drilled ? `：${drilled.name}` : ""}</h2>
           {drilled && (
-            <button type="button" className="secondary-btn small" onClick={() => setDrill(null)}><Icon name="arrow-left" size={16} />親カテゴリへ戻る</button>
+            <button type="button" className="secondary-btn small" onClick={() => setDrill(null)}><Icon name="arrow-left" size={16} />戻る</button>
           )}
           <PieChart slices={slices} onSelect={drilled ? undefined : (key) => { if (key !== "未記録") setDrill(key as ParentCategory); }} />
           {!drilled && <p className="hint">全体 <span className="nw">{formatDuration(total)}</span></p>}
@@ -357,7 +357,7 @@ export default function ReviewView({ events, nagara, markers, settings, nowLocal
               </table>
             </div>
           )}
-          {topPlaces.length > 10 && <button type="button" className="text-btn" onClick={() => setShowAllPlaces(!showAllPlaces)}>{showAllPlaces ? "上位10件に戻す" : `すべて見る（${topPlaces.length}件）`}</button>}
+          {topPlaces.length > 10 && <button type="button" className="text-btn" onClick={() => setShowAllPlaces(!showAllPlaces)}>{showAllPlaces ? "上位10件" : `すべて見る（${topPlaces.length}件）`}</button>}
         </section>}
 
         {visible("travel") && <section>
@@ -392,7 +392,7 @@ export default function ReviewView({ events, nagara, markers, settings, nowLocal
               </table>
             </div>
           )}
-          {topPeople.length > 10 && <button type="button" className="text-btn" onClick={() => setShowAllPeople(!showAllPeople)}>{showAllPeople ? "上位10件に戻す" : `すべて見る（${topPeople.length}件）`}</button>}
+          {topPeople.length > 10 && <button type="button" className="text-btn" onClick={() => setShowAllPeople(!showAllPeople)}>{showAllPeople ? "上位10件" : `すべて見る（${topPeople.length}件）`}</button>}
         </section>}
 
         {visible("unconfirmed") && <section>

@@ -52,7 +52,7 @@ export default function WorkdaySettings({ settings, events, onSaveSettings }: Pr
 
       <div className="settings-menu">
         <label className="setting-row switch-row">
-          <span className="setting-row-name">仕事の予定で決める</span>
+          <span className="setting-row-name">仕事の予定から判定</span>
           <input type="checkbox" role="switch" className="switch" checked={byPlan} disabled={busy} onChange={(e) => { setByPlan(e.target.checked); touch(); }} />
         </label>
       </div>
@@ -73,10 +73,10 @@ export default function WorkdaySettings({ settings, events, onSaveSettings }: Pr
         </div>
       </>}
 
-      <ChipInput label="休みとして扱う細分類" values={leave} onChange={(v) => { setLeave(v); touch(); }} suggestions={suggestions} placeholder="例：有休" listId="leave-subcategory-suggestions" />
+      <ChipInput label="休みの細分類" values={leave} onChange={(v) => { setLeave(v); touch(); }} suggestions={suggestions} placeholder="例：有休" listId="leave-subcategory-suggestions" />
       <p className="settings-foot">仕事の色でこの細分類の予定がある日は、休みの日になります。</p>
 
-      <ChipInput label="通勤として扱う細分類" values={commute} onChange={(v) => { setCommute(v); touch(); }} suggestions={suggestions} placeholder="例：通勤" listId="commute-subcategory-suggestions" />
+      <ChipInput label="通勤の細分類" values={commute} onChange={(v) => { setCommute(v); touch(); }} suggestions={suggestions} placeholder="例：通勤" listId="commute-subcategory-suggestions" />
       <p className="settings-foot">振り返りで「仕事・通勤を除く」ときに除きます。</p>
 
       <div className="inline-actions">

@@ -52,10 +52,10 @@ function displayDateTime(iso: string): string {
 
 type SettingScreen = "home" | "start" | "week" | "plan" | "labels" | "parents" | "bedtime" | "work" | "last" | "recurrence" | "ai" | "ics" | "google" | "backup" | "about";
 const SCREEN_TITLE: Record<SettingScreen, string> = {
-  home: "設定", start: "起動時の表示", week: "週の始まり", plan: "予定だけで使う",
+  home: "設定", start: "起動時の表示", week: "週の始まり", plan: "予定だけモード",
   labels: "色とカテゴリ名", parents: "親カテゴリの割り当て", bedtime: "就寝予定の時刻", work: "仕事と休み",
-  last: "前回からの日数", recurrence: "繰り返し", ai: "AI用書き出し", ics: ".icsの書き出し",
-  google: "Googleの取り込み", backup: "バックアップ", about: "このアプリについて",
+  last: "前回からの日数", recurrence: "繰り返し", ai: "AI用の書き出し", ics: "ほかのカレンダーへ書き出し",
+  google: "Googleカレンダーから取り込み", backup: "バックアップ", about: "このアプリについて",
 };
 
 /** 設定の一覧に出す「仕事と休み」の今の値（例：月〜金、月火木金、予定で決める） */
@@ -271,7 +271,7 @@ export default function SettingsView({
     <div className="settings">
       <header className="topbar">
         <div className="topbar-row">
-          <button type="button" className="icon-btn" aria-label={screen === "home" ? "カレンダーへ戻る" : "設定へ戻る"} onClick={screen === "home" ? onBack : () => setScreen("home")}><Icon name="chevron-left" size={24} /></button>
+          <button type="button" className="icon-btn" aria-label="戻る" onClick={screen === "home" ? onBack : () => setScreen("home")}><Icon name="chevron-left" size={24} /></button>
           <h1 className="settings-title">{SCREEN_TITLE[screen]}</h1>
         </div>
       </header>
@@ -281,7 +281,7 @@ export default function SettingsView({
           <section className="settings-menu"><h2>表示</h2>
             <SettingRow label="起動時の表示" value={{ day: "日", week: "週", month: "月" }[settings.startView]} onClick={() => setScreen("start")} />
             <SettingRow label="週の始まり" value={`${weekdayName(settings.weekStartDay)}曜日`} onClick={() => setScreen("week")} />
-            <SwitchRow label="予定だけで使う" checked={settings.planOnly === true} disabled={busy} onChange={(checked) => {
+            <SwitchRow label="予定だけモード" checked={settings.planOnly === true} disabled={busy} onChange={(checked) => {
               setBusy(true);
               void onSaveSettings({ ...settings, planOnly: checked }).then(() => setPlanOnlyMessage("")).catch((err) => setPlanOnlyMessage(err instanceof Error ? err.message : "保存できませんでした")).finally(() => setBusy(false));
             }} />
@@ -298,9 +298,9 @@ export default function SettingsView({
           </section>
           <section className="settings-menu"><h2>データ</h2>
             <SettingRow label="バックアップ" onClick={() => setScreen("backup")} />
-            <SettingRow label="AI用書き出し" onClick={() => setScreen("ai")} />
-            <SettingRow label="ほかのカレンダーへ書き出す" onClick={() => setScreen("ics")} />
-            <SettingRow label="Googleカレンダーから取り込む" onClick={() => setScreen("google")} />
+            <SettingRow label="AI用の書き出し" onClick={() => setScreen("ai")} />
+            <SettingRow label="ほかのカレンダーへ書き出し" onClick={() => setScreen("ics")} />
+            <SettingRow label="Googleカレンダーから取り込み" onClick={() => setScreen("google")} />
           </section>
           <section className="settings-menu"><h2>このアプリについて</h2><SettingRow label="バージョン" value={APP_VERSION} onClick={() => setScreen("about")} /></section>
         </>}
@@ -370,7 +370,7 @@ export default function SettingsView({
           </div>
           <div className="inline-actions">
             <button type="button" className="primary-btn" onClick={saveBedtimes} disabled={busy}>就寝予定を保存</button>
-            <button type="button" className="text-btn small" onClick={() => { setWeekdayBedtime(""); setHolidayBedtime(""); setBedtimeMessage(""); }} disabled={busy}>両方クリア</button>
+            <button type="button" className="text-btn small" onClick={() => { setWeekdayBedtime(""); setHolidayBedtime(""); setBedtimeMessage(""); }} disabled={busy}>クリア</button>
             {bedtimeMessage && <span className="hint">{bedtimeMessage}</span>}
           </div>
         </section>}
@@ -397,13 +397,13 @@ export default function SettingsView({
           <p className="hint">現在 {events.length} 件の予定・実績、{nagara.length} 件のながら・場所、{markers.length} 件のマーカーがあります。</p>
           <div className="settings-menu">
             <button type="button" className="setting-row" onClick={exportJson}><span className="setting-row-name">バックアップを保存</span><span className="setting-row-value">写真なし</span></button>
-            <button type="button" className="setting-row" onClick={() => void exportZip()} disabled={busy}><span className="setting-row-name">写真つきで保存</span></button>
+            <button type="button" className="setting-row" onClick={() => void exportZip()} disabled={busy}><span className="setting-row-name">写真つきバックアップを保存</span></button>
             <label className="setting-row file-row">
-              <span className="setting-row-name">バックアップから読み込む</span>
+              <span className="setting-row-name">バックアップから追加</span>
               <input ref={fileRef} type="file" accept="application/json,.json,application/zip,.zip" onChange={(e) => { void onFile(e.target.files?.[0]); }} />
             </label>
           </div>
-          <p className="settings-foot">写真なしのバックアップには写真の本体が入りません。写真も残すときは「写真つきで保存」を使ってください。</p>
+          <p className="settings-foot">写真も残すときは写真つきバックアップを使います。</p>
           {restoreError && <p className="notice error" role="alert">{restoreError}</p>}
           {restoreMessage && <p className="notice ok">{restoreMessage}</p>}
           {pending && (
@@ -419,8 +419,8 @@ export default function SettingsView({
                 {pending.sourceVersion === 1 ? "（古い形式のバックアップなので、週の始まり・親カテゴリ・前回の一覧は今の設定のままです）" : ""}。
               </p>
               <div className="inline-actions">
-                <button type="button" className="primary-btn" onClick={confirmRestore} disabled={busy}>この内容を読み込む</button>
-                <button type="button" className="secondary-btn" onClick={cancelRestore} disabled={busy}>やめる</button>
+                <button type="button" className="primary-btn" onClick={confirmRestore} disabled={busy}>追加</button>
+                <button type="button" className="secondary-btn" onClick={cancelRestore} disabled={busy}>キャンセル</button>
               </div>
             </div>
           )}

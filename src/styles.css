@@ -187,6 +187,10 @@ button { cursor: pointer; }
 /* v1.6.1：保存の帯は画面の下端にぴったり付け、横幅いっぱいの保存ボタン1本（おかね感覚と同じ形）。帯の下に中身がのぞかない */
 .sheet-actions { display: flex; margin: 0 calc(-1 * var(--kb-space-4)); position: sticky; bottom: 0; z-index: 6; background: var(--bg); border-top: 1px solid var(--kb-line-strong); padding: var(--kb-space-3) var(--kb-space-4) calc(var(--kb-space-3) + env(safe-area-inset-bottom)); }
 .sheet-actions .primary-btn { flex: 1; min-height: 48px; border-radius: var(--kb-radius-m); font-size: var(--kb-fs-m); }
+.sheet-actions.split { gap: 8px; }
+.sheet-actions.split .secondary-btn { flex: 1; min-width: 0; min-height: 48px; border-radius: var(--kb-radius-m); padding: 0 8px; background: var(--kb-surface-2); }
+.sheet-actions.split .secondary-btn.danger-text { color: var(--kb-danger); }
+.sheet-actions.split .primary-btn { flex: 2; min-width: 0; }
 .sheet-extra { display: flex; align-items: center; gap: 8px; }
 .sheet-extra .danger-btn { margin-left: auto; }
 .primary-btn, .secondary-btn, .danger-btn {
@@ -395,6 +399,9 @@ section:not(.settings-menu) > .settings-foot { margin-left: 0; margin-right: 0; 
 .rule-open:active { background: var(--kb-surface-2); }
 .rule-open .dot { margin-top: 3px; }
 .rule-more { flex: none; width: 44px; border: 0; background: transparent; font-size: 1.3rem; color: var(--muted); }
+.rule-direct-actions { flex: none; display: flex; align-items: center; gap: 2px; padding-right: 4px; }
+.rule-direct-actions button { min-height: 40px; border: 0; background: transparent; padding: 0 5px; color: var(--kb-text-2); font-size: var(--kb-fs-xs); }
+.rule-direct-actions button.danger { color: var(--kb-danger); }
 .rule-list .rule-main { flex: 1; min-width: 0; font-size: 0.85rem; display: flex; flex-direction: column; }
 .rule-list .rule-main strong { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; white-space: normal; word-break: auto-phrase; }
 .rule-period { color: var(--muted); }
@@ -453,9 +460,9 @@ section:not(.settings-menu) > .settings-foot { margin-left: 0; margin-right: 0; 
 .primary-btn.small { min-height: 36px; padding: 0 16px; }
 .detail-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px 12px; align-items: start; }
 .detail-col { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
-.detail-col .chip-add { flex-wrap: wrap; }
-.detail-col .chip-add input { min-width: 0; flex: 1 1 100%; } /* v1.5.1：2列の細い幅でも例の文字が切れないよう、欄を横いっぱいに・追加ボタンは下へ */
-.detail-col .chip-add .secondary-btn { margin-left: auto; }
+.detail-col .chip-add { flex-wrap: nowrap; }
+.detail-col .chip-add input { min-width: 0; flex: 1 1 auto; }
+.detail-col .chip-add .secondary-btn { flex: none; padding: 0 8px; min-height: 36px; }
 @media (max-width: 479px) {
   .detail-grid { grid-template-columns: minmax(0, 1fr); }
 }

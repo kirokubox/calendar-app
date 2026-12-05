@@ -402,7 +402,7 @@ export default function App() {
       await storeSession(n);
       showToast(`「${label}」を ${timePart(n.start as string)} から記録中`, [
         { label: "取り消す", run: () => { void removeSession(n.id).catch(reportError); setToast(null); } },
-        { label: "時刻を直す", run: () => { setModal({ mode: "session", session: n }); setToast(null); } },
+        { label: "時刻を修正", run: () => { setModal({ mode: "session", session: n }); setToast(null); } },
       ]);
     } catch (e) {
       reportError(e);
@@ -417,8 +417,8 @@ export default function App() {
     try {
       await storeSession(ended);
       showToast(`「${n.label}」を ${timePart(ended.end as string)} で終了`, [
-        { label: "元に戻す", run: () => { void storeSession(n).catch(reportError); setToast(null); } },
-        { label: "時刻を直す", run: () => { setModal({ mode: "session", session: ended }); setToast(null); } },
+        { label: "取り消す", run: () => { void storeSession(n).catch(reportError); setToast(null); } },
+        { label: "時刻を修正", run: () => { setModal({ mode: "session", session: ended }); setToast(null); } },
       ]);
     } catch (e) {
       reportError(e);
@@ -444,7 +444,7 @@ export default function App() {
       await storeMarker(m);
       showToast(`「${label}」${timePart(m.at)} を記録`, [
         { label: "取り消す", run: () => { void removeMarker(m.id).catch(reportError); setToast(null); } },
-        { label: "時刻を直す", run: () => { setModal({ mode: "marker", marker: m }); setToast(null); } },
+        { label: "時刻を修正", run: () => { setModal({ mode: "marker", marker: m }); setToast(null); } },
       ]);
     } catch (e) {
       reportError(e);
@@ -609,6 +609,7 @@ export default function App() {
         rule={modal.mode === "rule" ? modal.rule : null}
         occurrenceRule={modal.mode === "edit" && modal.event.recurrenceId ? recurrences.find((r) => r.id === modal.event.recurrenceId) ?? null : null}
         onSaveRule={handleSaveRule}
+        onDeleteRule={async (rule, deleteFuture) => { await handleDeleteRecurrence(rule, deleteFuture); setModal(null); }}
         event={modal.mode === "edit" ? modal.event : null}
         session={modal.mode === "session" ? modal.session : null}
         range={modal.mode === "new" ? modal.range : null}

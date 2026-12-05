@@ -31,7 +31,6 @@ function summary(r: RecurrenceRule) {
 export default function RecurrenceSettings({ recurrences, message, onAdd, onEdit, onToggle, onDelete }: Props) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [menuId, setMenuId] = useState<string | null>(null);
   const sorted = [...recurrences].sort((a, b) => a.startTime.localeCompare(b.startTime) || a.startDate.localeCompare(b.startDate) || a.title.localeCompare(b.title));
 
   const run = async (action: () => Promise<void>) => {
@@ -48,7 +47,6 @@ export default function RecurrenceSettings({ recurrences, message, onAdd, onEdit
   const remove = (r: RecurrenceRule) => {
     const deleteFuture = window.confirm("ルールと一緒に、今日以降の未編集予定も削除しますか？\n\nOK：ルール＋未来の未編集予定\nキャンセル：次の確認でルールだけ削除できます");
     if (!deleteFuture && !window.confirm("ルールだけ削除しますか？\n作成済みの予定は残ります。")) return;
-    setMenuId(null);
     void run(() => onDelete(r, deleteFuture));
   };
 
@@ -57,7 +55,7 @@ export default function RecurrenceSettings({ recurrences, message, onAdd, onEdit
       <h2>繰り返し予定</h2>
       <p className="hint">
         選んだ曜日の予定を、開始日（または今日）から終了日まで作ります。ルールを編集すると、今日以降の未編集の予定へ反映します。
-        個別に変えた・キャンセルした・実績がある予定と、手で消した日はそのままです。カレンダー上の予定からも「この予定だけ／この日以降」で編集できます。
+        個別に変えた・中止した・実績がある予定と、手で消した日はそのままです。カレンダー上の予定からも「この予定だけ／この日以降」で編集できます。
       </p>
       <div className="inline-actions">
         <button type="button" className="secondary-btn" disabled={busy} onClick={onAdd}>ルールを追加</button>
@@ -73,14 +71,11 @@ export default function RecurrenceSettings({ recurrences, message, onAdd, onEdit
                 <i className="dot" style={{ background: COLOR_HEX[r.colorId ?? "default"], width: 14, height: 14, borderRadius: "50%", flex: "none" }} />
                 <span className="rule-main"><strong>{r.title}{r.active ? "" : <span className="rule-off-badge">停止中</span>}</strong>{summary(r)}</span>
               </button>
-              <button type="button" className="rule-more" disabled={busy} aria-label="ほかの操作" aria-expanded={menuId === r.id} onClick={() => setMenuId(menuId === r.id ? null : r.id)}>⋮</button>
-            </div>
-            {menuId === r.id && (
-              <div className="rule-menu">
-                <button type="button" className="secondary-btn small" disabled={busy} onClick={() => { setMenuId(null); void run(() => onToggle(r)); }}>{r.active ? "停止する" : "再開する"}</button>
-                <button type="button" className="danger-btn small" disabled={busy} onClick={() => remove(r)}>削除</button>
+              <div className="rule-direct-actions">
+                <button type="button" disabled={busy} onClick={() => void run(() => onToggle(r))}>{r.active ? "停止" : "再開"}</button>
+                <button type="button" className="danger" disabled={busy} onClick={() => remove(r)}>削除</button>
               </div>
-            )}
+            </div>
           </li>
         ))}
       </ul>

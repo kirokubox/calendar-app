@@ -44,11 +44,10 @@ export default function SessionForm({ session, range, labelSuggestions, now, def
   const [busy, setBusy] = useState(false);
   const [saveError, setSaveError] = useState("");
 
-  const formSnapshot = JSON.stringify({ label, type, ongoing, startDate, startTime, endDate, endTime });
-  const initialFormSnapshot = useRef(formSnapshot);
+  const initialLabel = useRef(label);
   useEffect(() => {
-    onDirtyChange?.(formSnapshot !== initialFormSnapshot.current);
-  }, [formSnapshot, onDirtyChange]);
+    onDirtyChange?.(label !== initialLabel.current);
+  }, [label, onDirtyChange]);
 
   const start = joinLocal(startDate, startTime);
   const end = joinLocal(endDate, endTime);
@@ -158,7 +157,7 @@ export default function SessionForm({ session, range, labelSuggestions, now, def
           <span className="row-label">終了</span>
           <div className="segmented" role="group" aria-label="終了の入れ方">
             <button type="button" className={ongoing ? "on" : ""} aria-pressed={ongoing} onClick={() => setOngoing(true)}>継続中</button>
-            <button type="button" className={!ongoing ? "on" : ""} aria-pressed={!ongoing} onClick={() => setOngoing(false)}>時刻を指定</button>
+            <button type="button" className={!ongoing ? "on" : ""} aria-pressed={!ongoing} onClick={() => setOngoing(false)}>時刻指定</button>
           </div>
         </div>
         {ongoing ? (
@@ -174,15 +173,9 @@ export default function SessionForm({ session, range, labelSuggestions, now, def
       {error && label.trim() !== "" && <p className="notice error" role="alert">{error}</p>}
       {saveError && <p className="notice error" role="alert">{saveError}</p>}
 
-      {editing && (
-        <div className="sheet-extra">
-          {session.end === null && (
-            <button type="button" className="secondary-btn" onClick={handleEndNow} disabled={busy || label.trim() === ""}>今で終了</button>
-          )}
-          <button type="button" className="danger-btn" onClick={handleDelete} disabled={busy}>削除</button>
-        </div>
-      )}
-      <div className="sheet-actions">
+      {editing && session.end === null && <div className="sheet-extra"><button type="button" className="secondary-btn" onClick={handleEndNow} disabled={busy || label.trim() === ""}>終了</button></div>}
+      <div className={`sheet-actions${editing ? " split" : ""}`}>
+        {editing && <button type="button" className="secondary-btn danger-text" onClick={handleDelete} disabled={busy}>削除</button>}
         <button type="button" className="primary-btn" onClick={handleSave} disabled={!!error || busy}>保存</button>
       </div>
     </>

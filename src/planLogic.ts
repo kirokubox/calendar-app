@@ -159,7 +159,7 @@ export function snapshotOf(e: CalendarEvent): PlanSnapshot {
 }
 
 export const SNAPSHOT_LABELS: Record<keyof PlanSnapshot, string> = {
-  title: "タイトル", start: "開始", end: "終了", allDay: "終日", colorId: "色", people: "人", places: "場所", memo: "メモ", subcategory: "区分", status: "状態", cancelReason: "キャンセル理由",
+  title: "タイトル", start: "開始", end: "終了", allDay: "終日", colorId: "色", people: "人", places: "場所", memo: "メモ", subcategory: "区分", status: "状態", cancelReason: "中止理由",
 };
 
 function same(a: unknown, b: unknown): boolean {
@@ -177,7 +177,7 @@ function show(field: keyof PlanSnapshot, v: unknown): string {
   if (Array.isArray(v)) return v.length > 0 ? v.join("、") : "（なし）";
   if (field === "allDay") return v ? "終日" : "終日でない";
   if (field === "colorId") return v === null ? "色なし" : `色${String(v)}`;
-  if (field === "status") return v === "cancelled" ? "キャンセル" : "有効";
+  if (field === "status") return v === "cancelled" ? "中止" : "有効";
   if (v === "" || v === null || v === undefined) return "（なし）";
   return String(v);
 }

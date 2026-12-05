@@ -110,9 +110,9 @@ export default function EventViewer({ event, plan, siblings, nagaraLabels, sessi
             {siblings && siblings.count > 1 && (
               <p className="hint">この予定から作った実績は {siblings.count} 件、合わせて {formatDuration(siblings.minutes)}（予定は {formatDuration(diff.planMinutes)}）。</p>
             )}
-            {plan.status === "cancelled" && <p className="hint">この予定はキャンセル済みです{plan.cancelReason ? `（理由：${plan.cancelReason}）` : ""}。</p>}
+            {plan.status === "cancelled" && <p className="hint">この予定は中止です{plan.cancelReason ? `（理由：${plan.cancelReason}）` : ""}。</p>}
             {plan.status !== "cancelled" && !plan.allDay && !event.allDay && (
-              <button type="button" className="secondary-btn" onClick={onContinuePlan}>この予定の続きを記録</button>
+              <button type="button" className="secondary-btn" onClick={onContinuePlan}>続きを記録</button>
             )}
           </div>
         )}

@@ -4,7 +4,7 @@ interface Props {
   onAdd: () => void;
   onOpenReview: () => void;
   onOpenSettings: () => void;
-  /** 予定だけで使う設定のとき、実績の手順を出さない */
+  /** 予定だけモード設定のとき、実績の手順を出さない */
   planOnly?: boolean;
 }
 
@@ -24,7 +24,7 @@ export default function WelcomeCard({ onAdd, onOpenReview, onOpenSettings, planO
         {!planOnly && <li>
           <div className="welcome-row">
             <span className="welcome-no" aria-hidden="true">②</span>
-            <span className="welcome-text">終わったら、予定を押して「予定通り」で実績にする</span>
+            <span className="welcome-text">終わったら、予定を押して「予定どおり」で実績にする</span>
           </div>
         </li>}
         <li>
@@ -43,7 +43,7 @@ export default function WelcomeCard({ onAdd, onOpenReview, onOpenSettings, planO
       ) : (
         <p className="welcome-note">
           実績を付けずに、予定だけのカレンダーとしても使えます。Googleカレンダーの予定やバックアップは、設定から読み込めます。
-          <button type="button" className="text-btn" onClick={onOpenSettings}>「予定だけで使う」を設定</button>
+          <button type="button" className="text-btn" onClick={onOpenSettings}>「予定だけモード」を設定</button>
         </p>
       )}
     </section>

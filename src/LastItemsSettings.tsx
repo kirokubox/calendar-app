@@ -52,7 +52,7 @@ export default function LastItemsSettings({ settings, onSaveSettings }: Props) {
 
   return (
     <section id="last-items">
-      <h2>前回の一覧</h2>
+      <h2>前回からの日数</h2>
       <p className="hint">
         検索画面で、言葉を入れる前に「前回から何日か」を久しぶりな順に並べる項目です（例：サウナ、散歩、美容院、シーツ替え）。
         名前で予定以外の記録（イベント・ながら・場所・マーカー）を探します。目安の日数を入れると、超えたときに色で知らせます。
@@ -95,7 +95,7 @@ export default function LastItemsSettings({ settings, onSaveSettings }: Props) {
       </form>
       {badTarget && <p className="notice error" role="alert">目安の日数は1〜9999の整数で入れてください（空なら目安なし）。</p>}
       <div className="inline-actions">
-        <button type="button" className="primary-btn" onClick={save} disabled={busy || badTarget}>前回の一覧を保存</button>
+        <button type="button" className="primary-btn" onClick={save} disabled={busy || badTarget}>保存</button>
         {message && <span className="hint">{message}</span>}
       </div>
     </section>

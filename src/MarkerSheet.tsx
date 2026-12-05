@@ -22,8 +22,9 @@ export default function MarkerSheet({ marker, markers, candidates, onSave, onDel
   const [time, setTime] = useState(timePart(marker.at));
   const [busy, setBusy] = useState(false);
   const [saveError, setSaveError] = useState("");
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
   const requestClose = () => {
-    if ((label !== marker.label || joinLocal(date, time) !== marker.at) && !window.confirm("閉じると入力が消えます。閉じますか？")) return;
+    if (label !== marker.label) { setConfirmDiscard(true); return; }
     onClose();
   };
   const backdrop = useBackdropClose(requestClose);
@@ -101,10 +102,11 @@ export default function MarkerSheet({ marker, markers, candidates, onSave, onDel
         <p className="hint">時刻だけの記録です。時間は塗らず、時間構成の集計にも入りません。</p>
         {error && <p className="notice error" role="alert">{error}</p>}
         {saveError && <p className="notice error" role="alert">{saveError}</p>}
-        <div className="sheet-extra"><button type="button" className="danger-btn" onClick={handleDelete} disabled={busy}>削除</button></div>
-        <div className="sheet-actions">
+        <div className="sheet-actions split">
+          <button type="button" className="secondary-btn danger-text" onClick={handleDelete} disabled={busy}>削除</button>
           <button type="button" className="primary-btn" onClick={handleSave} disabled={!!error || busy}>保存</button>
         </div>
+        {confirmDiscard && <div className="scope-overlay"><div className="scope-choice" role="alertdialog" aria-modal="true" aria-label="入力を破棄"><p>入力した内容を破棄しますか？</p><div className="inline-actions"><button type="button" className="secondary-btn" onClick={() => setConfirmDiscard(false)}>キャンセル</button><button type="button" className="danger-btn" onClick={onClose}>破棄</button></div></div></div>}
       </div>
     </div>
   );

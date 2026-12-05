@@ -66,7 +66,7 @@ export default function QuickPanel({ markerCandidates, nextMarkerCandidate, sess
           ) : (
             <>
               <button type="button" className="quick solid sleep" onClick={() => onSleep(false)}>就寝</button>
-              <button type="button" className="quick solid sleep" onClick={() => onSleep(true)}>仮眠を始める</button>
+              <button type="button" className="quick solid sleep" onClick={() => onSleep(true)}>仮眠</button>
             </>
           )}
         </div>

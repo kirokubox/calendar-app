@@ -81,7 +81,7 @@ export default function GoogleImportSettings({ events, onImport }: Props) {
       </p>
       <div className="inline-actions">
         <label className="secondary-btn file-btn">
-          取り込むファイルを選ぶ
+          ファイルを選択
           <input ref={fileRef} type="file" accept="application/json,.json" disabled={busy} onChange={(e) => onFile(e.target.files?.[0])} />
         </label>
       </div>
@@ -105,9 +105,9 @@ export default function GoogleImportSettings({ events, onImport }: Props) {
           {pending.duplicates > 0 && <p className="hint">同じ予定が {pending.duplicates} 件重複していたため、後のものを使います。</p>}
           <div className="inline-actions">
             <button type="button" className="primary-btn" onClick={confirm} disabled={busy || pending.plan.create.length + pending.plan.update.length === 0}>
-              この内容で取り込む
+              取り込み
             </button>
-            <button type="button" className="secondary-btn" onClick={reset} disabled={busy}>やめる</button>
+            <button type="button" className="secondary-btn" onClick={reset} disabled={busy}>キャンセル</button>
           </div>
         </div>
       )}

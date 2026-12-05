@@ -34,7 +34,7 @@ export default function RunningBand({ sessions, sleep, nowLocal, onOpenSession, 
             <b>{sleep.nap ? "仮眠中" : "睡眠中"}</b>
             <span>{sinceLabel(sleep.start, nowLocal)}</span>
           </div>
-          <button type="button" className="text-btn small" onClick={onCancelSleep} aria-label={`${sleep.nap ? "仮眠" : "睡眠"}の記録を取り消す`}>取消</button>
+          <button type="button" className="text-btn small" onClick={onCancelSleep} aria-label={`${sleep.nap ? "仮眠" : "睡眠"}の記録を取り消す`}>取り消す</button>
           <button type="button" className="primary-btn small" onClick={onWake}>起床</button>
         </div>
       )}
@@ -46,7 +46,7 @@ export default function RunningBand({ sessions, sleep, nowLocal, onOpenSession, 
               <b>{n.label}</b>
               <span>{sinceLabel(n.start as string, nowLocal)}{long ? "（長時間続いています）" : ""}</span>
             </button>
-            <button type="button" className="primary-btn small" onClick={() => onEndSession(n)}>今で終了</button>
+            <button type="button" className="primary-btn small" onClick={() => onEndSession(n)}>終了</button>
           </div>
         );
       })}

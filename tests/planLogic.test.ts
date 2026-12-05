@@ -179,7 +179,7 @@ test("履歴差分判定：対象項目が変わったときだけ、予定の�
   assert.deepEqual(diffs.map((d) => [d.label, d.before, d.after]), [
     ["タイトル", "会議", "会議2"],
     ["人", "（なし）", "A"],
-    ["状態", "有効", "キャンセル"],
+    ["状態", "有効", "中止"],
   ]);
   assert.deepEqual(diffSnapshots(rev.snapshot, snapshotOf(before)), []);
 });

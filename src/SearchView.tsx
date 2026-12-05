@@ -85,7 +85,7 @@ export default function SearchView({ events, nagara, markers, settings, nowLocal
             <DateField value={query.from} onChange={(value) => set({ from: value })} ariaLabel="期間の開始日" emptyLabel="いつから" />
             〜
             <DateField value={query.to} onChange={(value) => set({ to: value })} ariaLabel="期間の終了日" emptyLabel="いつまで" />
-            {(query.from !== "" || query.to !== "") && <button type="button" className="text-btn small" onClick={() => set({ from: "", to: "" })}>期間を外す</button>}
+            {(query.from !== "" || query.to !== "") && <button type="button" className="text-btn small" onClick={() => set({ from: "", to: "" })}>クリア</button>}
           </div>
           <div className="quick-list" role="group" aria-label="種別">
             {KINDS.map((k) => (
@@ -153,7 +153,7 @@ export default function SearchView({ events, nagara, markers, settings, nowLocal
                         </span>
                         <span className="search-meta">
                           {[
-                            e.kind === "plan" ? (e.status === "cancelled" ? "予定（キャンセル）" : "予定") : null,
+                            e.kind === "plan" ? (e.status === "cancelled" ? "予定（中止）" : "予定") : null,
                             categoryName(colorKeyOf(e), settings) + (e.subcategory ? `／${e.subcategory}` : ""),
                             h.nagaraLabels.length > 0 ? `＋${h.nagaraLabels.join(" ＋")}` : null,
                             e.places.length > 0 ? `📍${e.places.join(" → ")}` : null,
@@ -170,7 +170,7 @@ export default function SearchView({ events, nagara, markers, settings, nowLocal
                       <button type="button" className="search-card" onClick={() => onOpenSession(h.session)}>
                         <span className="search-when">{whenOf(h)}</span>
                         <span className="search-title">{h.session.label}</span>
-                        <span className="search-meta">{h.session.type === "place" ? "場所セッション" : "ながらセッション"}</span>
+                        <span className="search-meta">{h.session.type === "place" ? "場所" : "ながら"}</span>
                       </button>
                     </li>
                   );

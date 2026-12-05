@@ -54,7 +54,7 @@ export default function ChipInput({ label, values, onChange, suggestions, placeh
           type="text"
           value={text}
           list={listId}
-          placeholder={placeholder}
+          placeholder={label === "人" ? "名前" : placeholder}
           aria-label={`${label}を追加`}
           onChange={(e) => setText(e.target.value)}
           onBlur={() => { if (text.trim() !== "") add(text); }}
