@@ -6,6 +6,7 @@ import type { Range } from "./eventLogic";
 import { validateSession } from "./nagaraLogic";
 import { newId } from "./storage";
 import type { Nagara, NagaraType } from "./types";
+import { TEXT_MAX } from "./textLimits";
 
 interface Props {
   session: Nagara | null;
@@ -123,6 +124,7 @@ export default function SessionForm({ session, range, labelSuggestions, now, def
   return (
     <>
       <input
+        maxLength={TEXT_MAX.short}
         className="title-input"
         type="text"
         placeholder="ラベル（例：YouTube、音楽）"

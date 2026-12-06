@@ -24,6 +24,7 @@ import NagaraChips from "./NagaraChips";
 import SessionForm from "./SessionForm";
 import { useBackdropClose } from "./useBackdropClose";
 import type { CalendarEvent, ColorId, EventKind, Nagara, PlanRevision, RecurrenceRule, Settings, StoredPhoto } from "./types";
+import { TEXT_MAX } from "./textLimits";
 
 export type ModalTab = "event" | "session";
 /** 繰り返しから作った予定を編集したときの反映範囲 */
@@ -490,7 +491,7 @@ export default function EventModal({
             <button type="button" className="secondary-btn" disabled={busy} onClick={() => setShowCancel((v) => !v)} aria-expanded={showCancel}>中止</button>
             {showCancel && (
               <div className="plan-reason">
-                <input type="text" placeholder="理由（任意）" value={cancelReason} onChange={(e) => setCancelReason(e.target.value)} aria-label="中止の理由" />
+                <input maxLength={TEXT_MAX.memo} type="text" placeholder="理由（任意）" value={cancelReason} onChange={(e) => setCancelReason(e.target.value)} aria-label="中止の理由" />
                 <button type="button" className="danger-btn" disabled={busy} onClick={() => runPlanAction(() => onCancelPlan(event, cancelReason))}>中止</button>
               </div>
             )}
@@ -500,6 +501,7 @@ export default function EventModal({
         {editing && occurrenceRule && <p className="hint">繰り返し予定「{occurrenceRule.title}」から作った予定です</p>}
         {refPlan && <p className="plan-ref">予定：{planLabel(refPlan)}</p>}
         <input
+          maxLength={TEXT_MAX.name}
           className="title-input"
           type="text"
           placeholder={isRule ? "タイトル（例：仕事）" : "タイトル"}
@@ -590,7 +592,7 @@ export default function EventModal({
           )}
         </div>
 
-        {!settings.planOnly && <div className="chip-input subcategory-input"><span className="field-label">細分類</span>{subcategory.trim() && <ul className="chip-list"><li className="chip"><span className="chip-text">{subcategory}</span><button type="button" className="chip-mini" aria-label="細分類を外す" onClick={() => setSubcategory("")}><Icon name="x" size={14} /></button></li></ul>}<div className="quick-list"><button type="button" className="quick quick-add" aria-label="細分類を新しく追加" aria-expanded={showSubcategoryInput} onClick={() => setShowSubcategoryInput((value) => !value)}>＋</button>{colorSubcategories.map((name) => <button key={name} type="button" className={`quick${name === subcategory.trim() ? " selected" : ""}`} aria-pressed={name === subcategory.trim()} onClick={() => setSubcategory(name === subcategory.trim() ? "" : name)}>{name}</button>)}</div>{showSubcategoryInput && <div className="chip-add"><input type="text" list="subcategory-suggestions" value={subcategory} placeholder="空欄なら自動" aria-label="細分類を入力" onChange={(e) => setSubcategory(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.nativeEvent.isComposing) { e.preventDefault(); setShowSubcategoryInput(false); } }} /><button type="button" className="secondary-btn small" onClick={() => setShowSubcategoryInput(false)}>追加</button></div>}<datalist id="subcategory-suggestions">{subcategoryList.map((name) => <option key={name} value={name} />)}</datalist></div>}
+        {!settings.planOnly && <div className="chip-input subcategory-input"><span className="field-label">細分類</span>{subcategory.trim() && <ul className="chip-list"><li className="chip"><span className="chip-text">{subcategory}</span><button type="button" className="chip-mini" aria-label="細分類を外す" onClick={() => setSubcategory("")}><Icon name="x" size={14} /></button></li></ul>}<div className="quick-list"><button type="button" className="quick quick-add" aria-label="細分類を新しく追加" aria-expanded={showSubcategoryInput} onClick={() => setShowSubcategoryInput((value) => !value)}>＋</button>{colorSubcategories.map((name) => <button key={name} type="button" className={`quick${name === subcategory.trim() ? " selected" : ""}`} aria-pressed={name === subcategory.trim()} onClick={() => setSubcategory(name === subcategory.trim() ? "" : name)}>{name}</button>)}</div>{showSubcategoryInput && <div className="chip-add"><input maxLength={TEXT_MAX.short} type="text" list="subcategory-suggestions" value={subcategory} placeholder="空欄なら自動" aria-label="細分類を入力" onChange={(e) => setSubcategory(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.nativeEvent.isComposing) { e.preventDefault(); setShowSubcategoryInput(false); } }} /><button type="button" className="secondary-btn small" onClick={() => setShowSubcategoryInput(false)}>追加</button></div>}<datalist id="subcategory-suggestions">{subcategoryList.map((name) => <option key={name} value={name} />)}</datalist></div>}
 
         <button type="button" className="link-btn detail-toggle" onClick={toggleDetail} aria-expanded={showDetail}>
           {showDetail ? "詳細を閉じる" : `詳細${hasDetail ? "（入力あり）" : ""}`}

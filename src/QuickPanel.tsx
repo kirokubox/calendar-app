@@ -1,5 +1,6 @@
 import { useState } from "react";
 import type { ActiveSleep } from "./types";
+import { TEXT_MAX } from "./textLimits";
 
 interface Props {
   markerCandidates: string[];
@@ -45,7 +46,7 @@ export default function QuickPanel({ markerCandidates, nextMarkerCandidate, sess
           ))}
         </div>
         <form className="chip-add" onSubmit={(ev) => { ev.preventDefault(); if (markerText.trim() !== "") onMarker(markerText.trim()); }}>
-          <input type="text" value={markerText} placeholder="自由入力（例：開場）" aria-label="マーカーの自由入力" onChange={(e) => setMarkerText(e.target.value)} />
+          <input maxLength={TEXT_MAX.short} type="text" value={markerText} placeholder="自由入力（例：開場）" aria-label="マーカーの自由入力" onChange={(e) => setMarkerText(e.target.value)} />
           <button type="submit" className="secondary-btn small" disabled={markerText.trim() === ""}>記録</button>
         </form>
 
@@ -56,7 +57,7 @@ export default function QuickPanel({ markerCandidates, nextMarkerCandidate, sess
           ))}
         </div>
         <form className="chip-add" onSubmit={(ev) => { ev.preventDefault(); if (sessionText.trim() !== "") onStartSession(sessionText.trim()); }}>
-          <input type="text" value={sessionText} placeholder="自由入力（例：ラジオ）" aria-label="ながらの自由入力" onChange={(e) => setSessionText(e.target.value)} />
+          <input maxLength={TEXT_MAX.short} type="text" value={sessionText} placeholder="自由入力（例：ラジオ）" aria-label="ながらの自由入力" onChange={(e) => setSessionText(e.target.value)} />
           <button type="submit" className="secondary-btn small" disabled={sessionText.trim() === ""}>開始</button>
         </form>
 

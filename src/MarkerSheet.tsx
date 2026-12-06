@@ -5,6 +5,7 @@ import { markerTimeLabel, markersWithGaps, validateMarker } from "./markerLogic"
 import { formatDuration } from "./reviewLogic";
 import { useBackdropClose } from "./useBackdropClose";
 import type { Marker } from "./types";
+import { TEXT_MAX } from "./textLimits";
 
 interface Props {
   marker: Marker;
@@ -76,7 +77,7 @@ export default function MarkerSheet({ marker, markers, candidates, onSave, onDel
             <button type="button" className="text-btn" onClick={requestClose}>閉じる</button>
           </div>
         </div>
-        <input className="title-input" type="text" value={label} list="marker-label-suggestions" onChange={(e) => setLabel(e.target.value)} aria-label="ラベル" />
+        <input maxLength={TEXT_MAX.short} className="title-input" type="text" value={label} list="marker-label-suggestions" onChange={(e) => setLabel(e.target.value)} aria-label="ラベル" />
         <datalist id="marker-label-suggestions">
           {candidates.map((c) => <option key={c} value={c} />)}
         </datalist>

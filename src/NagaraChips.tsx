@@ -5,6 +5,7 @@ import { quickCandidates } from "./eventLogic";
 import { Icon } from "./Icon";
 import type { NagaraDraft } from "./nagaraLogic";
 import { newId } from "./storage";
+import { TEXT_MAX } from "./textLimits";
 
 interface Props {
   drafts: NagaraDraft[];
@@ -86,6 +87,7 @@ export default function NagaraChips({ drafts, onChange, suggestions, eventStart,
       <div className="quick-list"><button type="button" className="quick quick-add" aria-label="ながらを新しく追加" aria-expanded={open} onClick={() => setOpen((value) => !value)}>＋</button>{quick.map((s) => <button key={s} type="button" className="quick" onClick={() => add(s)}>{s}</button>)}</div>
       {open && <div className="chip-add">
         <input
+          maxLength={TEXT_MAX.short}
           type="text"
           value={text}
           list="nagara-label-suggestions"

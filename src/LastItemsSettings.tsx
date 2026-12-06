@@ -4,6 +4,7 @@ import { Icon } from "./Icon";
 import { migrateLastItems } from "./migrate";
 import { newId } from "./storage";
 import type { LastItem, Settings } from "./types";
+import { TEXT_MAX } from "./textLimits";
 
 interface Props {
   settings: Settings;
@@ -65,7 +66,7 @@ export default function LastItemsSettings({ settings, onSaveSettings }: Props) {
               type="text"
               className="last-edit-name"
               value={d.name}
-              maxLength={30}
+              maxLength={TEXT_MAX.short}
               placeholder="（名前が空なら保存時に消えます）"
               aria-label={`${i + 1}番目の項目の名前`}
               onChange={(e) => patch(i, { name: e.target.value })}
@@ -90,7 +91,7 @@ export default function LastItemsSettings({ settings, onSaveSettings }: Props) {
         ))}
       </ul>
       <form className="chip-add" onSubmit={(ev) => { ev.preventDefault(); add(); }}>
-        <input type="text" value={newName} maxLength={30} placeholder="追加する項目（例：サウナ）" aria-label="追加する項目の名前" onChange={(e) => setNewName(e.target.value)} />
+        <input type="text" value={newName} maxLength={TEXT_MAX.short} placeholder="追加する項目（例：サウナ）" aria-label="追加する項目の名前" onChange={(e) => setNewName(e.target.value)} />
         <button type="submit" className="secondary-btn small" disabled={newName.trim() === ""}>追加</button>
       </form>
       {badTarget && <p className="notice error" role="alert">目安の日数は1〜9999の整数で入れてください（空なら目安なし）。</p>}

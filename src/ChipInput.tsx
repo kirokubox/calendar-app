@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { addChipValue, moveItem, recentQuickCandidates } from "./eventLogic";
 import { Icon } from "./Icon";
+import { TEXT_MAX } from "./textLimits";
 
 interface Props {
   label: string;
@@ -51,6 +52,7 @@ export default function ChipInput({ label, values, onChange, suggestions, placeh
       <div className="quick-list"><button type="button" className="quick quick-add" aria-label={`${label}を新しく追加`} aria-expanded={open} onClick={() => setOpen((value) => !value)}>＋</button>{quick.map((s) => <button key={s} type="button" className="quick" onClick={() => add(s)}>{s}</button>)}</div>
       {open && <div className="chip-add">
         <input
+          maxLength={TEXT_MAX.name}
           type="text"
           value={text}
           list={listId}

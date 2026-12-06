@@ -4,6 +4,7 @@ import { addChipValue, moveItem, recentQuickCandidates } from "./eventLogic";
 import { Icon } from "./Icon";
 import { formatPlace, parsePlace } from "./placeLogic";
 import type { PlaceKind } from "./types";
+import { TEXT_MAX } from "./textLimits";
 
 interface Props {
   values: string[];
@@ -81,6 +82,7 @@ export default function PlaceInput({ values, onChange, suggestions, fixed, listI
       <div className="quick-list place-quick-list"><button type="button" className="quick quick-add" aria-label="場所を新しく追加" aria-expanded={open} onClick={() => setOpen((value) => !value)}>＋</button>{previous.length > 0 && <button type="button" className="quick" onClick={() => onChange([...values, ...previous])}>直前と同じ</button>}{quick.map((s) => <button key={s} type="button" className="quick" onPointerDown={(e) => e.preventDefault()} onClick={() => pickQuick(s)}>{s}</button>)}</div>
       {open && <div className="chip-add">
         <input
+          maxLength={TEXT_MAX.name}
           ref={inputRef}
           type="text"
           value={text}

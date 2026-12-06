@@ -16,6 +16,7 @@ import RecurrenceSettings from "./RecurrenceSettings";
 import WorkdaySettings from "./WorkdaySettings";
 import { workWeekdaysOf } from "./workdayLogic";
 import type { ActiveSleep, BackupFile, CalendarEvent, Marker, Nagara, ParentCategory, PlanRevision, RecurrenceRule, Settings, StartView, StoredPhoto } from "./types";
+import { TEXT_MAX } from "./textLimits";
 
 interface Props {
   settings: Settings;
@@ -318,7 +319,7 @@ export default function SettingsView({
                   className="label-input"
                   value={labels[r.key] ?? ""}
                   placeholder="（カテゴリ名を入れる）"
-                  maxLength={30}
+                  maxLength={TEXT_MAX.short}
                   onChange={(e) => { setLabels({ ...labels, [r.key]: e.target.value }); setLabelMessage(""); }}
                   aria-label={`${r.name}のカテゴリ名`}
                 />
