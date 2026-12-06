@@ -624,7 +624,6 @@ export default function EventModal({
               placeholder="この出来事に直接ひもづく補足（例：4時半に一度起きた）"
               onChange={(e) => setMemo(e.target.value)}
             />
-            <p className="hint">1日全体の感想や長い日記は、季節日記へ。</p>
             {!isRule && kind !== "plan" && <div className="event-photo-input">
               <span className="field-label">写真（最大10枚）</span>
               <EventPhotos ids={photoIds} drafts={photoDrafts} onRemove={(id) => { setPhotoIds((prev) => prev.filter((x) => x !== id)); setPhotoDrafts((prev) => prev.filter((p) => p.id !== id)); }} />
