@@ -161,13 +161,14 @@ export default function EventModal({
   const savingRef = useRef(false);
   const [saveError, setSaveError] = useState("");
   const [sessionDirty, setSessionDirty] = useState(false);
-  const [typedDirty, setTypedDirty] = useState(false);
+  // 文字を打ったかは ref で持つ（state にすると、最初の1文字の input の途中で描き直しが起き、打った文字が消えていた）
+  const typedDirty = useRef(false);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
 
   const requestPassiveClose = useCallback(() => {
-    if (typedDirty || sessionDirty) { setConfirmDiscard(true); return; }
+    if (typedDirty.current || sessionDirty) { setConfirmDiscard(true); return; }
     onClose();
-  }, [typedDirty, onClose, sessionDirty]);
+  }, [onClose, sessionDirty]);
 
   const suggestions = useMemo(() => titleSuggestions(events), [events]);
   const peopleList = useMemo(() => peopleSuggestions(events), [events]);
@@ -455,7 +456,7 @@ export default function EventModal({
   return (
     <div className="modal-backdrop" {...backdrop} onInputCapture={(e) => {
       const target = e.target;
-      if (target instanceof HTMLTextAreaElement || (target instanceof HTMLInputElement && ["text", "number", "search"].includes(target.type))) setTypedDirty(true);
+      if (target instanceof HTMLTextAreaElement || (target instanceof HTMLInputElement && ["text", "number", "search"].includes(target.type))) typedDirty.current = true;
     }}>
       <div className="sheet" role="dialog" aria-modal="true" aria-label={heading}>
         <div className="sheet-head">
