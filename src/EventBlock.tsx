@@ -74,7 +74,8 @@ export default function EventBlock({ seg, dayKey, nagaraLabels, density = "day",
     { people: wide && people.length > 0, nagara: wide && plus !== "", place: wide && placeText !== "" },
     { time: density === "day" },
   );
-  const title = lines.peopleLine ? e.title : displayTitle(e);
+  // 週表示は幅が狭いので、人の名前を題名の前に並べない（v1.7.0 B1。人は日表示・開いたときに見る）
+  const title = lines.peopleLine || !wide ? e.title : displayTitle(e);
   // 実績と重なる未確定の予定（v0.10.0）は、実績の幅を削らず、右端の細い印として前に出す（押すと予定を開いて確定できる）
   const strip = variant === "unconfirmed";
   // 週表示（v1.7.0）：狭い列で横に割ると1件が17pxほどになり題名が縦に1文字ずつ並ぶため、最小の幅を保ってずらして重ねる

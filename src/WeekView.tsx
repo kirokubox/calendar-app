@@ -40,7 +40,7 @@ export default function WeekView({
       key: k,
       layout: (() => {
         const l = layoutDayWithPlans(events, k, linked, nowLocal);
-        // 4件以上の重なりは読める幅を保てないので「◯件」にまとめ、押すと日表示へ（v1.7.0）
+        // 4件以上の重なりは最初の2列だけ出し、残りを右端の「+n」にまとめる。押すと日表示へ（v1.7.0）
         const { blocks, summaries } = splitWeekClusters(l.front);
         return { back: l.back, front: blocks, summaries };
       })(),
@@ -131,12 +131,12 @@ export default function WeekView({
                       key={`sum-${c.key}-${sum.startMin}`}
                       type="button"
                       className="event d-week week-summary"
-                      style={{ top: (sum.startMin / 60) * hourHeight, height: Math.max(((sum.endMin - sum.startMin) / 60) * hourHeight - 1, 13), left: "1px", width: "calc(100% - 3px)" }}
+                      style={{ top: (sum.startMin / 60) * hourHeight, height: 16, left: "calc(100% - 20px)", width: "19px", borderRadius: "8px", zIndex: 4 }}
                       onClick={(ev) => { ev.stopPropagation(); onOpenDay(c.key); }}
-                      aria-label={`${sum.items.length}件の重なり。日表示へ`}
+                      aria-label={`ほかに${sum.items.length}件。日表示へ`}
                       title={sum.items.map((p) => displayTitle(p.event)).join("、")}
                     >
-                      <span className="event-title">{sum.items.length}件</span>
+                      <span className="event-title">+{sum.items.length}</span>
                     </button>
                   ))}
                   <MarkerPins items={c.markers} hourHeight={hourHeight} mode="dot" onOpen={onOpenMarker} />

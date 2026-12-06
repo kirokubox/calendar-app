@@ -134,20 +134,25 @@ export function weekBlockBox(col: number, cols: number, minPx = WEEK_MIN_BLOCK_P
   if (cols <= 1) return { left: "1px", width: "calc(100% - 3px)" };
   const even = `${100 / cols}%`;
   return {
-    left: `calc(min(${even}, (100% - ${minPx}px) / ${cols - 1}) * ${col} + 1px)`,
-    width: `calc(min(100%, max(${even}, ${minPx}px)) - 3px)`,
+    // 見える幅（枠の隙間3pxを引いた後）が最小の幅を下回らないようにする
+    left: `calc(min(${even}, (100% - ${minPx + 3}px) / ${cols - 1}) * ${col} + 1px)`,
+    width: `min(calc(100% - 3px), max(calc(${even} - 3px), ${minPx}px))`,
   };
 }
 
-/** 週表示の「◯件」のまとめ */
+/** 週表示の「+n」のまとめ（3列目以降に入った予定） */
 export interface WeekSummary<T> { startMin: number; endMin: number; items: Array<Placed<T>> }
 
-/** 週表示：WEEK_SUMMARY_COLS 列以上の重なりの塊は1つの「◯件」にまとめ、それ以外はそのまま返す */
+/**
+ * 週表示：WEEK_SUMMARY_COLS 列以上重なった塊は、最初の2列だけを出し（2列として並べる）、3列目以降を「+n」にまとめる。
+ * 塊ごとまとめると、長い予定（仕事など）まで隠れてしまうため（2026-12-06 画面で確認して切り替え）
+ */
 export function splitWeekClusters<T extends { startMin: number; endMin: number }>(placed: Array<Placed<T>>, summaryCols = WEEK_SUMMARY_COLS): { blocks: Array<Placed<T>>; summaries: Array<WeekSummary<T>> } {
   const blocks: Array<Placed<T>> = [];
   const byCluster = new Map<number, WeekSummary<T>>();
   for (const p of placed) {
     if (p.cols < summaryCols) { blocks.push(p); continue; }
+    if (p.col < 2) { blocks.push({ ...p, cols: 2 }); continue; }
     const key = p.cluster ?? -1;
     const s = byCluster.get(key);
     if (s) {
