@@ -113,8 +113,8 @@ export function layoutColumns<T extends { startMin: number; endMin: number }>(se
   return placed;
 }
 
-/** 週表示（v1.7.0）：予定が読める最小の幅（px）。題名が1行に2文字以上入る幅 */
-export const WEEK_MIN_BLOCK_PX = 26;
+/** 週表示（v1.7.0）：予定が読める最小の幅（px）。題名（0.65rem）が1行に2文字以上入る幅。Pixel 8の実機で26pxでは1文字ずつになったため28px */
+export const WEEK_MIN_BLOCK_PX = 28;
 /** 週表示（v1.7.0）：この列数以上重なった塊は「◯件」の1つのブロックにまとめる */
 export const WEEK_SUMMARY_COLS = 4;
 

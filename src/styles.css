@@ -328,7 +328,7 @@ section:not(.settings-menu) > .settings-foot { margin-left: 0; margin-right: 0; 
 .week-col { position: relative; border-left: 1px solid var(--line); touch-action: manipulation; min-width: 0; }
 .week-col.today { background: rgba(66, 133, 244, 0.05); }
 .week-events { position: absolute; inset: 0; }
-.event.d-week { padding: 0 2px; border-width: 1px; border-radius: 4px; }
+.event.d-week { padding: 0 1px; border-width: 1px; border-radius: 4px; }
 /* 週表示の「+n」（v1.7.0）：4件以上の重なりの3列目以降を右端にまとめる。押すと日表示へ */
 .event.week-summary { background: var(--kb-surface-2); color: var(--kb-text); border: 1px solid var(--kb-line-strong); font-weight: 700; justify-content: center; align-items: center; text-align: center; padding: 0; font-size: 0.62rem; z-index: 3; box-shadow: 0 1px 2px rgba(0,0,0,.25); }
 .event.d-week .event-title { font-size: 0.65rem; }

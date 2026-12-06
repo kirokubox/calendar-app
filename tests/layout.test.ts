@@ -106,24 +106,24 @@ test("週表示：広い列では横に均等に並べる", () => {
   assert.deepEqual(weekBlockGeometry(0, 1, 53), { left: 0, width: 53 });
 });
 
-test("週表示：狭い列（53px・3件）は最小幅26pxを保ってずらして重ねる", () => {
+test("週表示：狭い列（53px・3件）は最小幅28pxを保ってずらして重ねる", () => {
   const boxes = [0, 1, 2].map((c) => weekBlockGeometry(c, 3, 53));
   for (const b of boxes) assert.equal(b.width, WEEK_MIN_BLOCK_PX);
-  assert.deepEqual(boxes.map((b) => b.left), [0, 13.5, 27]);
+  assert.deepEqual(boxes.map((b) => b.left), [0, 12.5, 25]);
   // 右端の予定も列からはみ出さない
   assert.ok(boxes[2].left + boxes[2].width <= 53);
 });
 
 test("週表示：横に並べるかずらすかの境は 列の幅＝列数×最小幅", () => {
-  assert.deepEqual(weekBlockGeometry(1, 2, 52), { left: 26, width: 26 });
-  assert.deepEqual(weekBlockGeometry(1, 2, 51), { left: 25, width: 26 });
+  assert.deepEqual(weekBlockGeometry(1, 2, 56), { left: 28, width: 28 });
+  assert.deepEqual(weekBlockGeometry(1, 2, 55), { left: 27, width: 28 });
 });
 
 test("週表示：CSSは min()/max() で同じ計算を書く", () => {
   assert.deepEqual(weekBlockBox(0, 1), { left: "1px", width: "calc(100% - 3px)" });
   const b = weekBlockBox(2, 3);
-  assert.match(b.left, /min\(33\.3+\d*%, \(100% - 29px\) \/ 2\) \* 2/);
-  assert.match(b.width, /max\(calc\(33\.3+\d*% - 3px\), 26px\)/);
+  assert.match(b.left, /min\(33\.3+\d*%, \(100% - 31px\) \/ 2\) \* 2/);
+  assert.match(b.width, /max\(calc\(33\.3+\d*% - 3px\), 28px\)/);
 });
 
 test("週表示：4件以上重なった塊は、最初の2列だけ出して3列目以降を「+n」にまとめる", () => {
