@@ -1,0 +1,38 @@
+import type { DiffRow } from "./reviewLogic.js";
+
+/** 前期間との差の横棒の1本（v1.10.0、集計の役割整理 00 §3-3 決定1） */
+export interface DiffBar {
+  name: string;
+  now: number;
+  prev: number;
+  diff: number;
+  /** 枠（前期）の幅。いちばん長い値を100とした割合 */
+  prevPct: number;
+  /** 塗り（今期のうち前期までの分）の幅 */
+  fillPct: number;
+  /** 斜線（前期を超えて増えた分）の幅。減ったときは0 */
+  overPct: number;
+}
+
+const EPS = 0.5;
+
+/**
+ * 区分（親カテゴリと未記録）ごとに1本。両方の期間で0の区分は出さない。
+ * 並びは変化の大きい順（同じなら今期の多い順）。長さは全部の棒で同じ物差し（今期・前期でいちばん長い値）。
+ */
+export function diffBars(rows: readonly DiffRow[]): DiffBar[] {
+  const top = rows.filter((r) => r.depth === 0 && (r.now > EPS || r.prev > EPS));
+  const max = Math.max(0, ...top.map((r) => Math.max(r.now, r.prev)));
+  const pct = (v: number) => (max > 0 ? (v / max) * 100 : 0);
+  return top
+    .map((r) => ({
+      name: r.name,
+      now: r.now,
+      prev: r.prev,
+      diff: r.diff,
+      prevPct: pct(r.prev),
+      fillPct: pct(Math.min(r.now, r.prev)),
+      overPct: pct(Math.max(0, r.now - r.prev)),
+    }))
+    .sort((a, b) => Math.abs(b.diff) - Math.abs(a.diff) || b.now - a.now);
+}

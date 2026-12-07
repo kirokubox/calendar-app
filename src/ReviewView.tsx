@@ -6,6 +6,7 @@ import { displayTitle } from "./eventLogic";
 import { Icon } from "./Icon";
 import { formatClock, markerTimeRows, pairSummaries, sleepStarts, suggestPairs, pairEndLabel } from "./markerLogic";
 import { newId } from "./storage";
+import { diffBars } from "./diffBars";
 import { monthlyTrend, yearMonths, yearPeople, yearPlaces } from "./yearLogic";
 import { PieChart, StackedBarChart, StackedDetailPanel, type PieSlice } from "./ReviewCharts";
 import { availableReviewSections, hiddenReviewSections, isReviewSectionVisible, moveReviewSection, reviewSectionOrder, REVIEW_SECTIONS } from "./reviewSections";
@@ -81,6 +82,8 @@ export default function ReviewView({ events, nagara, markers, activeSleep = null
   const prevStats = useMemo(() => computeReview(reviewEvents, reviewNagara, prevPeriod, false, prevCutoff), [reviewEvents, reviewNagara, prevPeriod, prevCutoff]);
   const breakdown = useMemo(() => buildBreakdown(stats, settings), [stats, settings]);
   const diffRows = useMemo(() => buildDiffRows(stats, prevStats, settings), [stats, prevStats, settings]);
+  const bars = useMemo(() => diffBars(diffRows), [diffRows]);
+  const [showDiffTable, setShowDiffTable] = useState(false);
   const stackedBars = useMemo(() => stackedBarSeries(stats, target, settings), [stats, target, settings]);
   const trendBars = useMemo(() => kind === "year" ? monthlyTrend(stackedBars) : stackedBars, [kind, stackedBars]);
   const months = useMemo(() => kind === "year" ? yearMonths(stats, settings) : [], [kind, stats, settings]);
@@ -273,7 +276,33 @@ export default function ReviewView({ events, nagara, markers, activeSleep = null
         {visible("diff") && <section style={{ order: sectionOrder.indexOf("diff") + 1 }}>
           <h2>前期間との差</h2>
           <p className="hint">前期間：{periodLabel(prevPeriod)}{partialPeriod ? "（今期と同じ経過時間まで）" : ""}</p>
-          <div className="table-scroll">
+          {/* v1.10.0：区分ごとの横棒。枠＝前期、塗り＝今期、はみ出た斜線＝増えた分。変化の大きい順 */}
+          <ul className="diff-bars">
+            {bars.map((b) => {
+              const color = PARENT_COLORS[b.name] ?? PARENT_COLORS["その他"];
+              const label = b.name === "未記録" ? unrecordedLabel : b.name;
+              return (
+                <li key={b.name} className="diff-bar">
+                  <div className="diff-bar-head">
+                    <span className="diff-bar-name"><i className="dot" style={{ background: color }} />{label}</span>
+                    <span className="diff-bar-value">{formatDuration(b.now)}<b className={b.diff > 0.5 ? "up" : b.diff < -0.5 ? "down" : ""}>{formatSigned(b.diff)}</b></span>
+                  </div>
+                  <div className="diff-track" role="img" aria-label={`${label}：今期 ${formatDuration(b.now)}、前期 ${formatDuration(b.prev)}、差 ${formatSigned(b.diff)}`}>
+                    <span className="diff-prev" style={{ width: `${b.prevPct}%` }} />
+                    <span className="diff-fill" style={{ width: `${b.fillPct}%`, background: color }} />
+                    {b.overPct > 0 && <span className="diff-over" style={{ left: `${b.prevPct}%`, width: `${b.overPct}%`, backgroundColor: color }} />}
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+          <p className="diff-legend hint">
+            <span><i className="swatch fill" />今期</span><span><i className="swatch frame" />前期</span><span><i className="swatch over" />増えた分</span>
+          </p>
+          <button type="button" className="text-btn diff-more" aria-expanded={showDiffTable} onClick={() => setShowDiffTable((v) => !v)}>
+            数字で見る<Icon name={showDiffTable ? "chevron-up" : "chevron-down"} size={16} />
+          </button>
+          {showDiffTable && <div className="table-scroll">
             <table className="data-table">
               <thead>
                 <tr><th>区分</th><th>今期</th><th>前期</th><th>差</th></tr>
@@ -289,7 +318,7 @@ export default function ReviewView({ events, nagara, markers, activeSleep = null
                 ))}
               </tbody>
             </table>
-          </div>
+          </div>}
         </section>}
 
         {visible("trend") && <section style={{ order: sectionOrder.indexOf("trend") + 1 }}>

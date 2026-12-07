@@ -722,3 +722,23 @@ button.welcome-row { cursor: pointer; }
 .pick-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: var(--kb-space-3); }
 .pick-chip { min-height: 36px; padding: 4px 12px; border: 1px solid var(--kb-line-strong); border-radius: var(--kb-radius-pill); background: #fff; color: var(--text); font-size: 0.9rem; }
 .pick-chip[aria-checked="true"] { border-color: var(--accent); background: var(--kb-accent-soft); font-weight: 600; }
+
+/* v1.10.0 前期間との差の横棒：枠＝前期、塗り＝今期、枠からはみ出た斜線＝増えた分（おかね感覚の100%超えと同じ表現） */
+.diff-bars { list-style: none; margin: var(--kb-space-2) 0 0; padding: 0; display: flex; flex-direction: column; gap: var(--kb-space-3); }
+.diff-bar-head { display: flex; justify-content: space-between; align-items: baseline; gap: var(--kb-space-2); font-size: var(--kb-fs-s); margin-bottom: 4px; }
+.diff-bar-name { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
+.diff-bar-name .dot { width: 8px; height: 8px; border-radius: 50%; flex: none; }
+.diff-bar-value { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.diff-bar-value b { margin-left: 8px; font-weight: 600; color: var(--kb-text-2); }
+.diff-track { position: relative; height: 14px; }
+.diff-track span { position: absolute; top: 0; bottom: 0; left: 0; border-radius: 3px; }
+.diff-prev { border: 1.5px solid var(--kb-text-2); box-sizing: border-box; z-index: 2; }
+.diff-fill { z-index: 1; }
+.diff-over { background-image: repeating-linear-gradient(135deg, rgba(255, 255, 255, 0.6) 0 3px, transparent 3px 7px); }
+.diff-legend { display: flex; flex-wrap: wrap; gap: var(--kb-space-3); margin-top: var(--kb-space-3); }
+.diff-legend span { display: inline-flex; align-items: center; gap: 4px; }
+.diff-legend .swatch { display: inline-block; width: 16px; height: 10px; border-radius: 2px; }
+.diff-legend .swatch.fill { background: var(--kb-text-3); }
+.diff-legend .swatch.frame { border: 1.5px solid var(--kb-text-2); box-sizing: border-box; }
+.diff-legend .swatch.over { background: var(--kb-text-3) repeating-linear-gradient(135deg, rgba(255, 255, 255, 0.6) 0 3px, transparent 3px 7px); }
+.diff-more { display: inline-flex; align-items: center; gap: 4px; margin-top: var(--kb-space-2); min-height: 40px; }
