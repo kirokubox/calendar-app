@@ -1,7 +1,7 @@
 // schemaVersion 1 → 2 の移行。IndexedDBの読み込み・バックアップの復元の両方で使う純粋ロジック。
 import { cleanNames, cleanWeekdays } from "./workdayLogic.js";
 import { COLOR_KEYS, PARENT_CATEGORIES, defaultCategoryParents, defaultSettings } from "./constants.js";
-import type { CalendarEvent, LastItem, ParentCategory, Settings } from "./types.js";
+import type { CalendarEvent, LastItem, MarkerPair, ParentCategory, Settings } from "./types.js";
 
 type Rec = Record<string, unknown>;
 
@@ -63,6 +63,15 @@ export function migrateEvent(raw: Rec): CalendarEvent {
 }
 
 /** 保存済みの設定（v1・v2・空）をv2にする。足りない項目は既定値 */
+export function isStringArray(value: unknown): value is string[] {
+  return Array.isArray(value) && value.every((x) => typeof x === "string");
+}
+
+/** マーカーの区間の一覧（v1.9.0）：id・始まり・終わり・名前が文字列の物の配列 */
+export function isMarkerPairList(value: unknown): value is MarkerPair[] {
+  return Array.isArray(value) && value.every((p) => isRecord(p) && typeof p.id === "string" && typeof p.start === "string" && typeof p.end === "string" && typeof p.name === "string");
+}
+
 export function migrateSettings(raw: unknown): Settings {
   const base = defaultSettings();
   if (!isRecord(raw)) return base;
@@ -97,6 +106,9 @@ export function migrateSettings(raw: unknown): Settings {
       ? { reviewSectionOrder: raw.reviewSectionOrder as string[] } : {}),
     ...(Array.isArray(raw.markerLabels) && raw.markerLabels.every((label) => typeof label === "string")
       ? { markerLabels: raw.markerLabels as string[] } : {}),
+    ...(isStringArray(raw.markerHidden) ? { markerHidden: raw.markerHidden } : {}),
+    ...(isStringArray(raw.markerReviewHidden) ? { markerReviewHidden: raw.markerReviewHidden } : {}),
+    ...(isMarkerPairList(raw.markerPairs) ? { markerPairs: raw.markerPairs.map((p) => ({ id: p.id, start: p.start, end: p.end, name: p.name })) } : {}),
     ...workSettingsOf(raw),
   };
 }

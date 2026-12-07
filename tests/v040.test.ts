@@ -3,7 +3,7 @@ import test from "node:test";
 import { buildBackup, validateBackup } from "../src/backup.js";
 import { defaultSettings } from "../src/constants.js";
 import { blockLines, titleTokens } from "../src/eventLogic.js";
-import { markerCandidates, markersForDay, markersWithGaps, nextMarkerCandidate } from "../src/markerLogic.js";
+import { markerCandidates, markersForDay, markersWithGaps } from "../src/markerLogic.js";
 import { eventDefaults, migrateSettings } from "../src/migrate.js";
 import {
   isOngoing, isSession, ongoingSessions, resolveNagara, sessionInterval, sessionLabelsOverlapping, sessionSegmentsForDay, validateSession,
@@ -33,11 +33,6 @@ const WEEK = periodOf("week", "2026-10-08", 1);
 test("設定：廃止した4日表示は日表示へ移し、知らない値は週へ戻す", () => {
   assert.equal(migrateSettings({ ...defaultSettings(), startView: "fourDay" }).startView, "day");
   assert.equal(migrateSettings({ ...defaultSettings(), startView: "five" }).startView, "week");
-});
-
-test("次の候補：履歴が無ければ出さない（名前を決め打ちしない。v1.7.0）", () => {
-  assert.equal(nextMarkerCandidate([], "2026-11-16"), null);
-  assert.equal(nextMarkerCandidate([mk("a", "出発", "2026-11-16T08:00")], "2026-11-16"), null);
 });
 
 test("ブロックの行数：タイトルは最大3行。足りないときは 時刻→場所→ながら→人の行 の順に省く", () => {

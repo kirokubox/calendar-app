@@ -1,6 +1,6 @@
 import type { ParentCategory, PlaceKind, Settings } from "./types.js";
 
-export const APP_VERSION = "1.7.2";
+export const APP_VERSION = "1.9.0";
 export const BACKUP_APP_NAME = "calendar-app";
 export const PHOTO_MAX_EDGE = 1200;
 export const THUMB_MAX_EDGE = 360;
@@ -85,6 +85,7 @@ export function defaultSettings(): Settings {
     lastItems: [],
     planOnly: false,
     markerLabels: [],
+    markerPairs: [],
     categoryParents: defaultCategoryParents(),
     // 初めて開いた人の色の名前（v1.3.0で一般の名前に。保存済みの名前は migrateSettings で上書きされるので、使っている人は変わらない）
     colorLabels: {

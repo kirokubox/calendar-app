@@ -1,7 +1,7 @@
 // マーカー（時刻だけの記録）の純粋ロジック：検証・並べ替え・経過時間・候補。
 import { addDays, datePart, diffMinutes, isLocalDateTime, joinLocal, timeToMinutes, timePart } from "./dateUtils.js";
-import { isHoliday } from "./holidays.js";
-import type { Marker, Settings } from "./types.js";
+import { colorKeyOf, parentOf } from "./reviewLogic.js";
+import type { ActiveSleep, CalendarEvent, Marker, MarkerPair, Settings } from "./types.js";
 
 /** 時刻の線は動かさず、表示タグだけ下へずらして重なりを避ける。 */
 export function layoutMarkerTags(minutes: number[], hourHeight: number, tagHeight: number): number[] {
@@ -14,48 +14,77 @@ export function layoutMarkerTags(minutes: number[], hourHeight: number, tagHeigh
   });
 }
 
-/** 名前を変えたマーカーの、古い名前 → 今の名前（保存されている名前は書き換えず、数えるときだけ同じものとして扱う） */
-export const MARKER_ALIASES: Readonly<Record<string, string>> = { 家を出た: "外出" };
+/** 区間の終わりに使う「就寝」（睡眠の始まり）の印（v1.9.0） */
+export const SLEEP_END = "__sleep__";
+/** 区間の始まりから終わりまでの上限（分）。押し忘れで金曜と土曜の点が組にならないように */
+export const PAIR_LIMIT_MINUTES = 24 * 60;
+/** 勧めに出す、続けて打った回数（直近90日） */
+export const PAIR_SUGGEST_MIN_COUNT = 5;
+/** 勧めに出す数 */
+export const PAIR_SUGGEST_MAX = 3;
 
-/** 古い名前を今の名前へそろえる（前後の空白は除く） */
-export function canonicalMarkerLabel(label: string): string {
-  const trimmed = label.trim();
-  return MARKER_ALIASES[trimmed] ?? trimmed;
+/** 名前の見せ方：就寝の印は「就寝」 */
+export function pairEndLabel(end: string): string {
+  return end === SLEEP_END ? "就寝" : end;
 }
 
-export const TRAVEL_PAIRS = [
-  { key: "toWork", name: "行きの通勤", start: "外出", end: "会社着" },
-  { key: "fromWork", name: "帰りの通勤", start: "会社発", end: "帰宅" },
-  { key: "outward", name: "外出の行き", start: "外出", end: "目的地着" },
-  { key: "return", name: "外出の帰り", start: "目的地発", end: "帰宅" },
-] as const;
+/** 区間の見せ方：名前があれば名前、無ければ「始まり → 終わり」 */
+export function pairDisplayName(pair: Pick<MarkerPair, "start" | "end" | "name">): string {
+  return pair.name.trim() !== "" ? pair.name.trim() : `${pair.start} → ${pairEndLabel(pair.end)}`;
+}
 
-export interface TravelPair { key: typeof TRAVEL_PAIRS[number]["key"]; name: string; start: Marker; end: Marker; minutes: number }
+/**
+ * 就寝として読む時刻（v1.9.0、04 §12-5）：親カテゴリ「睡眠」の実績・不明のイベントで、題が「仮眠」でない物の始まり。
+ * 記録中の睡眠（仮眠でない物）の始まりも入れる。時刻順。
+ */
+export function sleepStarts(events: CalendarEvent[], settings: Settings, activeSleep: ActiveSleep | null = null): string[] {
+  const out = events
+    .filter((e) => e.kind !== "plan" && !e.allDay && e.title.trim() !== "仮眠" && parentOf(colorKeyOf(e), settings) === "睡眠")
+    .map((e) => e.start);
+  if (activeSleep && !activeSleep.nap) out.push(activeSleep.start);
+  return [...new Set(out)].sort();
+}
 
-/** 始まりを直近のものに更新し、対応する最初の終わりだけを組にする。 */
-export function pairTravelMarkers(markers: Marker[]): TravelPair[] {
-  const pending = new Map<TravelPair["key"], Marker>();
-  const result: TravelPair[] = [];
-  for (const marker of sortMarkers(markers)) {
-    const label = canonicalMarkerLabel(marker.label);
-    if (TRAVEL_PAIRS.some((pair) => pair.start === label)) pending.clear();
-    for (const pair of TRAVEL_PAIRS) {
-      if (label === pair.start) pending.set(pair.key, marker);
-      else if (label === pair.end) {
-        const start = pending.get(pair.key);
-        pending.delete(pair.key);
-        if (!start) continue;
-        const minutes = diffMinutes(start.at, marker.at);
-        const sameDay = datePart(start.at) === datePart(marker.at);
-        const nextMorning = datePart(marker.at) === addDays(datePart(start.at), 1) && marker.at.slice(11) < "05:00";
-        if (minutes >= 0 && minutes <= 360 && (sameDay || nextMorning)) {
-          result.push({ key: pair.key, name: pair.name, start, end: marker, minutes });
-          for (const [key, other] of pending) if (other.id === start.id) pending.delete(key);
-        }
-      }
+interface Point { label: string; at: string; marker: Marker | null }
+
+/** マーカーと就寝の点を時刻順に（同じ時刻はマーカーが先） */
+function timeline(markers: Marker[], sleeps: readonly string[]): Point[] {
+  const points: Point[] = [
+    ...sortMarkers(markers).map((m) => ({ label: m.label.trim(), at: m.at, marker: m })),
+    ...sleeps.map((at) => ({ label: SLEEP_END, at, marker: null })),
+  ];
+  return points.sort((a, b) => a.at.localeCompare(b.at) || (a.marker ? 0 : 1) - (b.marker ? 0 : 1));
+}
+
+export interface PairRun {
+  pairId: string;
+  start: Marker;
+  /** 終わりのマーカー。就寝のときは null */
+  end: Marker | null;
+  endAt: string;
+  minutes: number;
+}
+
+/**
+ * 1つの区間の回を数える（v1.9.0、04 §10-4・§12-2）。
+ * 始まりの名前が来たら始まりにする（同じ始まりがもう一度来たら、あとの方に置き換える）。
+ * そのあと最初に来た終わりと組む。間に別の名前があってもよい（寄り道）。24時間を超えたら組まない。
+ */
+export function pairRuns(markers: Marker[], pair: MarkerPair, sleeps: readonly string[] = []): PairRun[] {
+  if (pair.start.trim() === "" || pair.start === pair.end) return [];
+  const out: PairRun[] = [];
+  let pending: Marker | null = null;
+  for (const p of timeline(markers, pair.end === SLEEP_END ? sleeps : [])) {
+    if (p.marker && p.label === pair.start) {
+      pending = p.marker;
+      continue;
     }
+    if (p.label !== pair.end || !pending) continue;
+    const minutes = diffMinutes(pending.at, p.at);
+    if (minutes >= 0 && minutes <= PAIR_LIMIT_MINUTES) out.push({ pairId: pair.id, start: pending, end: p.marker, endAt: p.at, minutes });
+    pending = null;
   }
-  return result;
+  return out;
 }
 
 /** 「ふだん」を決めるのに使う日数（期間の終わりから遡る） */
@@ -65,7 +94,7 @@ export const TRAVEL_USUAL_MIN_COUNT = 5;
 /** ふだん（中央値）のこの倍を超えたら「寄り道あり」 */
 export const TRAVEL_DETOUR_RATIO = 1.5;
 
-export interface TravelRow extends TravelPair { detour: boolean }
+export interface PairRow extends PairRun { detour: boolean }
 
 function median(values: number[]): number {
   const sorted = [...values].sort((a, b) => a - b);
@@ -73,7 +102,7 @@ function median(values: number[]): number {
   return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
 }
 
-function stats(rows: TravelPair[]) {
+function runStats(rows: PairRun[]) {
   const total = rows.reduce((sum, p) => sum + p.minutes, 0);
   return {
     count: rows.length,
@@ -85,23 +114,207 @@ function stats(rows: TravelPair[]) {
 }
 
 /**
- * 組ごとの集計。ふだん＝期間の終わりまでの直近90日の回の中央値。その1.5倍を超えた回は「寄り道あり」として分ける。
+ * 区間ごとの集計（期間 from〜to の日付キー。to は排他的）。始まりが期間の中にある回を数える。
+ * ふだん＝期間の終わりまでの直近90日の回の中央値。その1.5倍を超えた回は「寄り道あり」として分ける。
  * 直近90日の回が5回未満なら分けない（usual は null）。count〜longest はふだんの回だけ、detour* は寄り道ありの回。
  */
-export function travelPairSummaries(markers: Marker[], from: string, to: string) {
-  const all = pairTravelMarkers(markers);
+export function pairSummaries(markers: Marker[], pairs: readonly MarkerPair[], sleeps: readonly string[], from: string, to: string) {
   const usualFrom = `${addDays(to, -TRAVEL_USUAL_DAYS)}T00:00`;
-  return TRAVEL_PAIRS.map((def) => {
-    const ofPair = all.filter((p) => p.key === def.key);
-    const recent = ofPair.filter((p) => p.start.at >= usualFrom && p.start.at < `${to}T00:00`).map((p) => p.minutes);
+  const end = `${to}T00:00`;
+  return pairs.map((pair) => {
+    const runs = pairRuns(markers, pair, sleeps);
+    const recent = runs.filter((p) => p.start.at >= usualFrom && p.start.at < end).map((p) => p.minutes);
     const usual = recent.length >= TRAVEL_USUAL_MIN_COUNT ? median(recent) : null;
-    const rows: TravelRow[] = ofPair
-      .filter((p) => p.start.at >= `${from}T00:00` && p.start.at < `${to}T00:00`)
+    const rows: PairRow[] = runs
+      .filter((p) => p.start.at >= `${from}T00:00` && p.start.at < end)
       .map((p) => ({ ...p, detour: usual !== null && p.minutes > usual * TRAVEL_DETOUR_RATIO }));
-    const normal = stats(rows.filter((r) => !r.detour));
-    const detour = stats(rows.filter((r) => r.detour));
-    return { ...def, rows, usual, ...normal, detourCount: detour.count, detourAverage: detour.average };
+    const normal = runStats(rows.filter((r) => !r.detour));
+    const detour = runStats(rows.filter((r) => r.detour));
+    return { key: pair.id, name: pairDisplayName(pair), pair, rows, usual, ...normal, detourCount: detour.count, detourAverage: detour.average };
   });
+}
+
+export interface PairSuggestion { start: string; end: string; count: number }
+
+/**
+ * 区間の勧め（v1.9.0、04 §12-2）：時刻順で隣り合う2つ（間が24時間以内。日付の区切りは見ない）が、直近90日で5回以上。
+ * 終わりには就寝（次のマーカーより先に睡眠が始まった）も入る。すでにある区間・同じ名前どうしは出さない。回数の多い順に3つ。
+ */
+export function suggestPairs(markers: Marker[], pairs: readonly MarkerPair[], sleeps: readonly string[], todayKey: string): PairSuggestion[] {
+  const from = `${addDays(todayKey, -MARKER_HISTORY_DAYS)}T00:00`;
+  const to = `${addDays(todayKey, 1)}T00:00`;
+  const points = timeline(markers.filter((m) => m.at >= from && m.at < to), sleeps.filter((at) => at >= from && at < to));
+  const counts = new Map<string, PairSuggestion>();
+  for (let i = 0; i + 1 < points.length; i++) {
+    const a = points[i];
+    const b = points[i + 1];
+    if (!a.marker || a.label === "" || b.label === "" || a.label === b.label) continue;
+    const gap = diffMinutes(a.at, b.at);
+    if (gap < 0 || gap > PAIR_LIMIT_MINUTES) continue;
+    const key = `${a.label}\u0000${b.label}`;
+    const c = counts.get(key) ?? { start: a.label, end: b.label, count: 0 };
+    c.count++;
+    counts.set(key, c);
+  }
+  return [...counts.values()]
+    .filter((c) => c.count >= PAIR_SUGGEST_MIN_COUNT && !pairs.some((p) => p.start === c.start && p.end === c.end))
+    .sort((a, b) => b.count - a.count || a.start.localeCompare(b.start))
+    .slice(0, PAIR_SUGGEST_MAX);
+}
+
+/** 0:00〜4:59 を「24時のあと」として数える分（夜型の時刻の並びを崩さないため。日付の区切りは0時のまま。04 G5） */
+export function nightMinutes(at: string): number {
+  const m = timeToMinutes(timePart(at));
+  return m < 300 ? m + 1440 : m;
+}
+
+/** nightMinutes の値を「0:15」のような時刻に戻す */
+export function formatClock(minutes: number): string {
+  const m = Math.round(minutes) % 1440;
+  return `${Math.floor(m / 60)}:${String(m % 60).padStart(2, "0")}`;
+}
+
+export interface MarkerTimeRow {
+  label: string;
+  count: number;
+  /** ふだんの時刻（中央値。nightMinutes の値） */
+  usual: number;
+  earliest: number;
+  latest: number;
+  markers: Marker[];
+}
+
+/**
+ * 振り返りの「時刻」（v1.9.0、04 M3・G5・G6）：期間に使った名前のうち、振り返りに出す物。
+ * 並びは、ふだんの時刻の早い順（1日の流れ。5時が始まり）。同じ時刻なら管理画面の名前の並び。
+ */
+export function markerTimeRows(markers: Marker[], settings: Settings, from: string, to: string, todayKey: string): MarkerTimeRow[] {
+  const inRange = markersInRange(markers, from, to);
+  const hidden = new Set(settings.markerReviewHidden ?? []);
+  const byLabel = new Map<string, Marker[]>();
+  for (const m of inRange) {
+    const label = m.label.trim();
+    if (label === "" || hidden.has(label)) continue;
+    const list = byLabel.get(label) ?? [];
+    list.push(m);
+    byLabel.set(label, list);
+  }
+  const order = markerNameOrder(markers, settings, todayKey);
+  return [...byLabel.entries()]
+    .map(([label, list]) => {
+      const mins = list.map((m) => nightMinutes(m.at));
+      return { label, count: list.length, usual: median(mins), earliest: Math.min(...mins), latest: Math.max(...mins), markers: list };
+    })
+    .sort((a, b) => a.usual - b.usual || order.indexOf(a.label) - order.indexOf(b.label));
+}
+
+export interface MarkerNameRow {
+  label: string;
+  /** 直近90日の回数 */
+  count: number;
+  /** 最後に使った日（YYYY-MM-DD）。記録が無ければ null */
+  lastDate: string | null;
+  /** 全部の記録の件数（名前を変えるときに聞く） */
+  total: number;
+}
+
+/**
+ * 管理画面の名前の一覧（v1.9.0）：自分で並べた名前（markerLabels）を先に、続けて直近90日の回数の多い順（同じなら新しい順）。
+ * 記録のある名前と markerLabels の名前を合わせて出す。
+ */
+export function markerNameRows(markers: Marker[], settings: Settings, todayKey: string): MarkerNameRow[] {
+  const from = `${addDays(todayKey, -MARKER_HISTORY_DAYS)}T00:00`;
+  const stats = new Map<string, MarkerNameRow>();
+  const get = (label: string) => {
+    const row = stats.get(label) ?? { label, count: 0, lastDate: null, total: 0 };
+    stats.set(label, row);
+    return row;
+  };
+  for (const m of markers) {
+    const label = m.label.trim();
+    if (label === "") continue;
+    const row = get(label);
+    row.total++;
+    if (m.at >= from) row.count++;
+    const day = datePart(m.at);
+    if (row.lastDate === null || day > row.lastDate) row.lastDate = day;
+  }
+  const fixed = (settings.markerLabels ?? []).map((l) => l.trim()).filter((l, i, all) => l !== "" && all.indexOf(l) === i);
+  for (const l of fixed) get(l);
+  const rest = [...stats.values()].filter((r) => !fixed.includes(r.label))
+    .sort((a, b) => b.count - a.count || (b.lastDate ?? "").localeCompare(a.lastDate ?? "") || a.label.localeCompare(b.label));
+  return [...fixed.map((l) => stats.get(l)!), ...rest];
+}
+
+/** 名前の並び（管理画面と同じ順） */
+export function markerNameOrder(markers: Marker[], settings: Settings, todayKey: string): string[] {
+  return markerNameRows(markers, settings, todayKey).map((r) => r.label);
+}
+
+function replaceName(list: readonly string[] | undefined, from: string, to: string): string[] | undefined {
+  if (list === undefined) return undefined;
+  const out: string[] = [];
+  for (const x of list) {
+    const v = x === from ? to : x;
+    if (!out.includes(v)) out.push(v);
+  }
+  return out;
+}
+
+/**
+ * 名前を変える（v1.9.0、04 M-Q6）。includePast なら、その名前のマーカーを全部書き換える（今ある名前にすれば「まとめる」）。
+ * 設定の中の名前（候補・候補に出さない・振り返りに出さない・区間）も一緒に変える。同じ名前どうしになった区間は消し、同じ組の区間は1つにする。
+ */
+export function renameMarkerLabel(markers: Marker[], settings: Settings, from: string, to: string, includePast: boolean, nowIso: string): { markers: Marker[]; settings: Settings } {
+  const src = from.trim();
+  const dst = to.trim();
+  if (src === "" || dst === "" || src === dst) return { markers: [], settings };
+  const changed = includePast
+    ? markers.filter((m) => m.label.trim() === src).map((m) => ({ ...m, label: dst, updatedAt: nowIso }))
+    : [];
+  const pairs: MarkerPair[] = [];
+  for (const p of settings.markerPairs ?? []) {
+    const next = { ...p, start: p.start === src ? dst : p.start, end: p.end === src ? dst : p.end };
+    if (next.start === next.end) continue;
+    if (pairs.some((q) => q.start === next.start && q.end === next.end)) continue;
+    pairs.push(next);
+  }
+  const next: Settings = { ...settings };
+  const labels = replaceName(settings.markerLabels, src, dst);
+  const hidden = replaceName(settings.markerHidden, src, dst);
+  const reviewHidden = replaceName(settings.markerReviewHidden, src, dst);
+  if (labels !== undefined) next.markerLabels = labels;
+  if (hidden !== undefined) next.markerHidden = hidden;
+  if (reviewHidden !== undefined) next.markerReviewHidden = reviewHidden;
+  if (settings.markerPairs !== undefined) next.markerPairs = pairs;
+  return { markers: changed, settings: next };
+}
+
+/** v1.9.0 の移行で区間にする、今までの4組（名前の決め打ちをやめる前の「移動」の組） */
+export const LEGACY_MARKER_PAIRS: MarkerPair[] = [
+  { id: "legacy-toWork", start: "外出", end: "会社着", name: "行きの通勤" },
+  { id: "legacy-fromWork", start: "会社発", end: "帰宅", name: "帰りの通勤" },
+  { id: "legacy-outward", start: "外出", end: "目的地着", name: "外出の行き" },
+  { id: "legacy-return", start: "目的地発", end: "帰宅", name: "外出の帰り" },
+];
+/** v1.9.0 の移行で書き換える、昔の名前 → 今の名前（v0.17.0 で「家を出た」を「外出」に変えた） */
+const LEGACY_RENAMES: Record<string, string> = { 家を出た: "外出" };
+
+/**
+ * 本人前提をなくす移行（v1.9.0、04 G11）。markerPairs がまだ無い設定に1回だけ：
+ * 昔の名前のマーカーを今の名前へ書き換え、マーカーを使ったことがある人には今までの4組を区間として入れる（初めての人は空）。
+ * markerPairs を消せば、次の起動でまた同じ移行が走る。
+ */
+export function migrateMarkerPairs(settings: Settings, markers: Marker[], nowIso: string): { markers: Marker[]; settings: Settings } | null {
+  if (settings.markerPairs !== undefined) return null;
+  const changed = markers
+    .filter((m) => LEGACY_RENAMES[m.label.trim()] !== undefined)
+    .map((m) => ({ ...m, label: LEGACY_RENAMES[m.label.trim()], updatedAt: nowIso }));
+  const labels = settings.markerLabels?.map((l) => LEGACY_RENAMES[l.trim()] ?? l).filter((l, i, all) => all.indexOf(l) === i);
+  return {
+    markers: changed,
+    settings: { ...settings, ...(labels !== undefined ? { markerLabels: labels } : {}), markerPairs: markers.length > 0 ? LEGACY_MARKER_PAIRS.map((p) => ({ ...p })) : [] },
+  };
 }
 
 /** 直前のマーカーからの経過時間を出す上限（これより離れていたら、つながりとして扱わない） */
@@ -154,8 +367,6 @@ export function markersInRange(markers: Marker[], startKey: string, endKey: stri
 
 /** 候補を「よく使う」と数える期間（日） */
 export const MARKER_HISTORY_DAYS = 90;
-/** 「次の候補」を出すのに要る回数 */
-export const NEXT_MARKER_MIN_COUNT = 3;
 
 /** v1.7.0より前に決め打ちしていた候補。移行（migrateMarkerLabels）でだけ使う */
 export const LEGACY_MARKER_LABELS = ["外出", "目的地着", "目的地発", "帰宅", "会社着", "会社発"];
@@ -174,13 +385,13 @@ export function migrateMarkerLabels(settings: Settings, markers: Marker[]): Sett
  * ラベル候補：自分で入れた候補を先に、続けて直近90日でよく使った順（同じ回数なら新しい順）。重複なし。
  * todayKey が無ければ期間で絞らない。
  */
-export function markerCandidates(fixed: string[], markers: Marker[], historyCount = 6, todayKey?: string): string[] {
-  const out = [...fixed];
+export function markerCandidates(fixed: string[], markers: Marker[], historyCount = 6, todayKey?: string, hidden: readonly string[] = []): string[] {
+  const out = fixed.filter((l) => !hidden.includes(l.trim()));
   const from = todayKey ? `${addDays(todayKey, -MARKER_HISTORY_DAYS)}T00:00` : "";
   const stats = new Map<string, { count: number; latest: string }>();
   for (const m of markers) {
     const label = m.label.trim();
-    if (label === "" || m.at < from) continue;
+    if (label === "" || m.at < from || hidden.includes(label)) continue;
     const s = stats.get(label) ?? { count: 0, latest: "" };
     s.count++;
     if (m.updatedAt > s.latest) s.latest = m.updatedAt;
@@ -190,65 +401,11 @@ export function markerCandidates(fixed: string[], markers: Marker[], historyCoun
   let added = 0;
   for (const [label] of ranked) {
     if (added >= historyCount) break;
-    // 名前を変えた古い名前（家を出た）は、今の名前と二重にならないよう候補に出さない
-    if (out.includes(label) || out.includes(canonicalMarkerLabel(label))) continue;
+    if (out.includes(label)) continue;
     out.push(label);
     added++;
   }
   return out;
-}
-
-function mostFrequent(counts: Map<string, { count: number; latest: string }>, min: number): string | null {
-  let best: [string, { count: number; latest: string }] | null = null;
-  for (const entry of counts) {
-    if (entry[1].count < min) continue;
-    if (!best || entry[1].count > best[1].count || (entry[1].count === best[1].count && entry[1].latest > best[1].latest)) best = entry;
-  }
-  return best ? best[0] : null;
-}
-
-function bump(counts: Map<string, { count: number; latest: string }>, label: string, at: string) {
-  const c = counts.get(label) ?? { count: 0, latest: "" };
-  c.count++;
-  if (at > c.latest) c.latest = at;
-  counts.set(label, c);
-}
-
-/**
- * 次に記録する候補を1つ、履歴から決める（v1.7.0。名前の決め打ちをやめた）。
- * 今日すでに記録があれば：直近90日で、最後の名前の直後に最も多く記録された名前（3回以上）。
- * 今日まだ無ければ：休みの日は出さない。仕事の日の最初のマーカーとして最も多かった名前（3回以上）。
- * 休みの判定は isOff（設定「仕事と休み」）。渡されなければ土日・祝日。
- */
-export function nextMarkerCandidate(markers: Marker[], todayKey: string, isOff?: (dayKey: string) => boolean): string | null {
-  const off = isOff ?? ((dayKey: string) => {
-    const day = new Date(`${dayKey}T00:00:00`).getDay();
-    return day === 0 || day === 6 || isHoliday(dayKey);
-  });
-  const from = `${addDays(todayKey, -MARKER_HISTORY_DAYS)}T00:00`;
-  const today = `${todayKey}T00:00`;
-  const byDay = new Map<string, Marker[]>();
-  for (const m of sortMarkers(markers)) {
-    if (m.at < from || m.at >= today) continue;
-    const day = datePart(m.at);
-    const list = byDay.get(day) ?? [];
-    list.push(m);
-    byDay.set(day, list);
-  }
-  const todays = sortMarkers(markers.filter((m) => datePart(m.at) === todayKey));
-  const counts = new Map<string, { count: number; latest: string }>();
-  if (todays.length === 0) {
-    if (off(todayKey)) return null;
-    for (const [day, list] of byDay) if (!off(day)) bump(counts, canonicalMarkerLabel(list[0].label), list[0].at);
-    return mostFrequent(counts, NEXT_MARKER_MIN_COUNT);
-  }
-  const last = canonicalMarkerLabel(todays[todays.length - 1].label);
-  for (const list of byDay.values()) {
-    for (let i = 0; i + 1 < list.length; i++) {
-      if (canonicalMarkerLabel(list[i].label) === last) bump(counts, canonicalMarkerLabel(list[i + 1].label), list[i + 1].at);
-    }
-  }
-  return mostFrequent(counts, NEXT_MARKER_MIN_COUNT);
 }
 
 /** 表示用：当日なら時刻だけ、前日なら「前日 HH:mm」、それ以外は「M/D HH:mm」 */

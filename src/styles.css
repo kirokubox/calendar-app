@@ -556,9 +556,6 @@ section:not(.settings-menu) > .settings-foot { margin-left: 0; margin-right: 0; 
 .quick.solid { border-style: solid; min-height: 38px; padding: 6px 12px; font-size: 0.9rem; color: var(--text); font-weight: 600; }
 .quick.solid.nagara { border-color: #00897b; }
 .quick.solid.sleep { border-color: #5c6bc0; }
-.quick-next { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; min-height: 58px; padding: 8px 14px; border: 2px solid var(--accent); border-radius: var(--kb-radius-m); background: var(--kb-accent-soft); color: var(--text); }
-.quick-next small { color: var(--muted); font-size: 0.72rem; }
-.quick-next strong { font-size: 1.05rem; }
 .quick.on { border-style: solid; border-color: var(--accent); background: var(--accent); color: var(--kb-on-accent); font-weight: 700; }
 
 .bedtime-summary { flex: none; padding: 7px 12px; border-bottom: 1px solid var(--line); background: var(--kb-surface-2); color: var(--text); font-size: 0.86rem; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -709,3 +706,19 @@ button.welcome-row { cursor: pointer; }
 .bar-detail-rows i { width: 9px; height: 9px; border-radius: 2px; flex: none; }
 .bar-detail-name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .year-legend { margin-top: 8px; }
+
+/* 設定の「マーカー」（v1.9.0）：名前・区間の一覧と、区間の始まり・終わりを選ぶチップ */
+.marker-settings h2 { margin: var(--kb-space-4) 0 var(--kb-space-2); font-size: var(--kb-fs-m); }
+.marker-settings h3 { margin: var(--kb-space-3) 0 var(--kb-space-2); font-size: var(--kb-fs-s); }
+.marker-list { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--kb-line); }
+.marker-row { display: flex; align-items: center; gap: 4px; border-bottom: 1px solid var(--kb-line); }
+.marker-row-main { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-height: 48px; padding: 8px 4px; border: 0; background: transparent; text-align: left; color: var(--text); }
+.marker-row-main.static { cursor: default; }
+.marker-row-name { font-size: var(--kb-fs-m); overflow-wrap: anywhere; }
+.marker-row-meta { font-size: var(--kb-fs-xs); color: var(--kb-text-2); overflow-wrap: anywhere; }
+.inline-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px 0 12px; }
+.inline-actions .primary-btn, .inline-actions .secondary-btn { min-height: 44px; padding: 0 16px; border-radius: var(--kb-radius-m); }
+.rename-ask .hint { margin-top: 8px; }
+.pick-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: var(--kb-space-3); }
+.pick-chip { min-height: 36px; padding: 4px 12px; border: 1px solid var(--kb-line-strong); border-radius: var(--kb-radius-pill); background: #fff; color: var(--text); font-size: 0.9rem; }
+.pick-chip[aria-checked="true"] { border-color: var(--accent); background: var(--kb-accent-soft); font-weight: 600; }

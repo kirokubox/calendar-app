@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { defaultSettings } from "../src/constants.js";
 import { eventDefaults } from "../src/migrate.js";
-import { pairTravelMarkers, travelPairSummaries } from "../src/markerLogic.js";
+import { pairRuns, pairSummaries } from "../src/markerLogic.js";
 import { computeReview, equivalentPreviousCutoff, periodOf, planOnlyReviewEvents, shiftPeriod } from "../src/reviewLogic.js";
 import { isRoutineEvent, isRoutinePlace, yearPeople, yearPlaces, yearMonths } from "../src/yearLogic.js";
 import type { CalendarEvent, Marker } from "../src/types.js";
@@ -80,25 +80,28 @@ test("週・月でも人と場所を除外でき、10件を超える行は一覧
   }
 });
 
-test("移動の組は途中の再開始・日またぎ・6時間超え・未対を処理する", () => {
+test("区間は途中の再開始・日またぎ・24時間超え・未対を処理する（v1.9.0）", () => {
+  const go = { id: "go", start: "出発", end: "到着", name: "行き" };
+  const back = { id: "back", start: "退出", end: "帰着", name: "帰り" };
   const markers = [
-    marker("a", "家を出た", "2026-01-02T08:00"),
-    marker("b", "家を出た", "2026-01-02T08:10"),
-    marker("c", "会社着", "2026-01-02T09:00"),
-    marker("d", "会社発", "2026-01-02T23:50"),
-    marker("e", "帰宅", "2026-01-03T00:20"),
-    marker("f", "家を出た", "2026-01-03T09:00"),
-    marker("g", "目的地着", "2026-01-03T16:00"),
-    marker("h", "目的地発", "2026-01-04T22:00"),
-    marker("i", "帰宅", "2026-01-05T05:00"),
+    marker("a", "出発", "2026-01-02T08:00"),
+    marker("b", "出発", "2026-01-02T08:10"),
+    marker("c", "到着", "2026-01-02T09:00"),
+    marker("d", "退出", "2026-01-02T23:50"),
+    marker("e", "帰着", "2026-01-03T00:20"),
+    marker("f", "出発", "2026-01-03T09:00"),
+    marker("g", "退出", "2026-01-04T22:00"),
+    marker("h", "帰着", "2026-01-06T05:00"),
   ];
-  const pairs = pairTravelMarkers(markers);
-  assert.equal(pairs.length, 2);
-  assert.equal(pairs[0].start.id, "b");
-  assert.equal(pairs[0].minutes, 50);
-  assert.equal(pairs[1].minutes, 30);
-  const summary = travelPairSummaries(markers, "2026-01-01", "2026-02-01");
-  assert.equal(summary.find((s) => s.key === "toWork")?.average, 50);
+  const runs = pairRuns(markers, go);
+  assert.equal(runs.length, 1);
+  assert.equal(runs[0].start.id, "b");
+  assert.equal(runs[0].minutes, 50);
+  const backRuns = pairRuns(markers, back);
+  assert.deepEqual(backRuns.map((r) => r.minutes), [30]);
+  const summary = pairSummaries(markers, [go, back], [], "2026-01-01", "2026-02-01");
+  assert.equal(summary[0].average, 50);
+  assert.equal(summary[1].count, 1);
 });
 
 test("予定専用の振り返りは有効な予定だけを数え、元データを変えない", () => {

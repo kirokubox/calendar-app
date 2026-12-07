@@ -4,7 +4,8 @@ import { COLOR_KEYS, PARENT_CATEGORIES, PARENT_COLORS } from "./constants";
 import { formatShortDate } from "./dateUtils";
 import { displayTitle } from "./eventLogic";
 import { Icon } from "./Icon";
-import { travelPairSummaries } from "./markerLogic";
+import { formatClock, markerTimeRows, pairSummaries, sleepStarts, suggestPairs, pairEndLabel } from "./markerLogic";
+import { newId } from "./storage";
 import { monthlyTrend, yearMonths, yearPeople, yearPlaces } from "./yearLogic";
 import { PieChart, StackedBarChart, StackedDetailPanel, type PieSlice } from "./ReviewCharts";
 import { availableReviewSections, hiddenReviewSections, isReviewSectionVisible, moveReviewSection, reviewSectionOrder, REVIEW_SECTIONS } from "./reviewSections";
@@ -13,12 +14,14 @@ import {
   detailColor, equivalentPreviousCutoff, formatSigned, parentOf, periodCutoff, periodLabel, periodOf, planOnlyReviewEvents, shiftPeriod, stackedBarSeries,
   unconfirmedInPeriod, type BarTarget, type PeriodKind,
 } from "./reviewLogic";
-import type { CalendarEvent, Marker, Nagara, ParentCategory, Settings } from "./types";
+import type { ActiveSleep, CalendarEvent, Marker, Nagara, ParentCategory, Settings } from "./types";
 
 interface Props {
   events: CalendarEvent[];
   nagara: Nagara[];
   markers: Marker[];
+  /** 記録中の睡眠（区間の「就寝」に使う。v1.9.0） */
+  activeSleep?: ActiveSleep | null;
   settings: Settings;
   nowLocal: string;
   kind: PeriodKind;
@@ -45,10 +48,12 @@ function groupByFirstAppearance<T>(rows: T[], keyOf: (row: T) => string): T[] {
 }
 
 /** 振り返り画面：時間構成（円グラフ）・前期間との差・棒グラフ・ながら/場所・未確定の予定 */
-export default function ReviewView({ events, nagara, markers, settings, nowLocal, kind, anchor, onChange, onBack, onOpenEvent, onOpenPerson, onSaveSettings }: Props) {
+export default function ReviewView({ events, nagara, markers, activeSleep = null, settings, nowLocal, kind, anchor, onChange, onBack, onOpenEvent, onOpenPerson, onSaveSettings }: Props) {
   const [drill, setDrill] = useState<ParentCategory | null>(null);
   const [target, setTarget] = useState<BarTarget>(DEFAULT_BAR_TARGET);
   const [openTravel, setOpenTravel] = useState<string | null>(null);
+  const [openTime, setOpenTime] = useState<string | null>(null);
+  const [showAllTimes, setShowAllTimes] = useState(false);
   const [includeRoutine, setIncludeRoutine] = useState(false);
   const [showAllPeople, setShowAllPeople] = useState(false);
   const [showAllPlaces, setShowAllPlaces] = useState(false);
@@ -81,7 +86,17 @@ export default function ReviewView({ events, nagara, markers, settings, nowLocal
   const months = useMemo(() => kind === "year" ? yearMonths(stats, settings) : [], [kind, stats, settings]);
   const topPeople = useMemo(() => yearPeople(reviewEvents, period, cutoff, nowLocal, includeRoutine, settings), [reviewEvents, period, cutoff, nowLocal, includeRoutine, settings]);
   const topPlaces = useMemo(() => yearPlaces(stats, reviewEvents, reviewNagara, period, cutoff, includeRoutine, settings), [stats, reviewEvents, reviewNagara, period, cutoff, includeRoutine, settings]);
-  const travel = useMemo(() => travelPairSummaries(markers, period.start, period.end), [markers, period]);
+  // マーカー（v1.9.0）：名前ごとの時刻と、自分で持つ区間。区間が無ければ、続けて打っている組を1つ勧める
+  const sleeps = useMemo(() => sleepStarts(events, settings, activeSleep), [events, settings, activeSleep]);
+  const travel = useMemo(
+    () => pairSummaries(markers, settings.markerPairs ?? [], sleeps, period.start, period.end).filter((r) => r.rows.length > 0),
+    [markers, settings.markerPairs, sleeps, period],
+  );
+  const markerTimes = useMemo(() => markerTimeRows(markers, settings, period.start, period.end, nowLocal.slice(0, 10)), [markers, settings, period, nowLocal]);
+  const pairSuggestion = useMemo(
+    () => travel.length === 0 ? suggestPairs(markers, settings.markerPairs ?? [], sleeps, nowLocal.slice(0, 10))[0] ?? null : null,
+    [travel.length, markers, settings.markerPairs, sleeps, nowLocal],
+  );
   const nagaraBars = useMemo(() => stats.perDay.map((d) => ({
     date: d.date,
     segments: stats.nagaraTotals
@@ -401,15 +416,35 @@ export default function ReviewView({ events, nagara, markers, settings, nowLocal
           {topPlaces.length > 10 && <button type="button" className="text-btn" onClick={() => setShowAllPlaces(!showAllPlaces)}>{showAllPlaces ? "上位10件" : `すべて見る（${topPlaces.length}件）`}</button>}
         </section>}
 
-        {visible("travel") && travel.some((r) => r.rows.length > 0) && <section style={{ order: sectionOrder.indexOf("travel") + 1 }}>
-          <h2>移動（マーカーの組）</h2>
-          <p className="hint">始まりと終わりが6時間以内の組だけ数えます。ふだんの1.5倍を超えた回は「寄り道あり」です。</p>
-          <div className="table-scroll"><table className="data-table"><thead><tr><th>組</th><th>回数</th><th>平均</th><th>最短</th><th>最長</th><th>寄り道あり</th></tr></thead><tbody>
-            {travel.map((r) => <tr key={r.key}><td><button type="button" className="person-link" onClick={() => setOpenTravel(openTravel === r.key ? null : r.key)}>{r.name}</button></td><td>{r.count}</td><td>{formatDuration(r.average)}</td><td>{formatDuration(r.shortest)}</td><td>{formatDuration(r.longest)}</td><td>{r.detourCount > 0 ? `${r.detourCount}回・平均${formatDuration(r.detourAverage)}` : "—"}</td></tr>)}
-          </tbody></table></div>
-          {travel.filter((r) => r.key === openTravel).map((r) => <div key={r.key} className="table-scroll"><h3>{r.name}：日ごとの一覧</h3><table className="data-table"><thead><tr><th>日付</th><th>時刻</th><th>かかった時間</th></tr></thead><tbody>
-            {r.rows.map((p) => <tr key={p.start.id}><td>{formatShortDate(p.start.at.slice(0, 10))}</td><td>{p.start.at.slice(11)}〜{p.end.at.slice(11)}</td><td>{formatDuration(p.minutes)}{p.detour ? "（寄り道あり）" : ""}</td></tr>)}
-          </tbody></table></div>)}
+        {visible("travel") && (markerTimes.length > 0 || travel.length > 0) && <section style={{ order: sectionOrder.indexOf("travel") + 1 }}>
+          <h2>マーカー</h2>
+          {markerTimes.length > 0 && <>
+            <h3>時刻</h3>
+            <div className="table-scroll"><table className="data-table"><thead><tr><th>名前</th><th>回数</th><th>ふだん</th><th>早い</th><th>遅い</th></tr></thead><tbody>
+              {(markerTimes.length > 6 && !showAllTimes ? markerTimes.slice(0, 5) : markerTimes).map((r) => <tr key={r.label}><td><button type="button" className="person-link" onClick={() => setOpenTime(openTime === r.label ? null : r.label)}>{r.label}</button></td><td>{r.count}</td><td>{formatClock(r.usual)}</td><td>{formatClock(r.earliest)}</td><td>{formatClock(r.latest)}</td></tr>)}
+            </tbody></table></div>
+            {markerTimes.length > 6 && !showAllTimes && <button type="button" className="text-btn" onClick={() => setShowAllTimes(true)}>ほか{markerTimes.length - 5}件</button>}
+            {markerTimes.filter((r) => r.label === openTime).map((r) => <div key={r.label} className="table-scroll"><h3>{r.label}：日ごとの一覧</h3><table className="data-table"><thead><tr><th>日付</th><th>時刻</th></tr></thead><tbody>
+              {r.markers.map((m) => <tr key={m.id}><td>{formatShortDate(m.at.slice(0, 10))}</td><td>{m.at.slice(11)}</td></tr>)}
+            </tbody></table></div>)}
+            <p className="hint">ふだん＝時刻の真ん中の値。0時〜5時は前の夜の続きとして並べます。</p>
+          </>}
+          <h3>区間</h3>
+          {travel.length > 0 ? <>
+            <div className="table-scroll"><table className="data-table"><thead><tr><th>区間</th><th>回数</th><th>平均</th><th>最短</th><th>最長</th><th>寄り道あり</th></tr></thead><tbody>
+              {travel.map((r) => <tr key={r.key}><td><button type="button" className="person-link" onClick={() => setOpenTravel(openTravel === r.key ? null : r.key)}>{r.name}</button></td><td>{r.count}</td><td>{formatDuration(r.average)}</td><td>{formatDuration(r.shortest)}</td><td>{formatDuration(r.longest)}</td><td>{r.detourCount > 0 ? `${r.detourCount}回・平均${formatDuration(r.detourAverage)}` : "—"}</td></tr>)}
+            </tbody></table></div>
+            {travel.filter((r) => r.key === openTravel).map((r) => <div key={r.key} className="table-scroll"><h3>{r.name}：日ごとの一覧</h3><table className="data-table"><thead><tr><th>日付</th><th>時刻</th><th>かかった時間</th></tr></thead><tbody>
+              {r.rows.map((p) => <tr key={p.start.id}><td>{formatShortDate(p.start.at.slice(0, 10))}</td><td>{p.start.at.slice(11)}〜{p.endAt.slice(11)}</td><td>{formatDuration(p.minutes)}{p.detour ? "（寄り道あり）" : ""}</td></tr>)}
+            </tbody></table></div>)}
+            <p className="hint">始まりのあと、最初に来た終わりまでの時間です（24時間以内）。ふだんの1.5倍を超えた回は「寄り道あり」です。区間は設定の「マーカー」で足せます。</p>
+          </> : <>
+            <p className="hint">打った点がたまると、ここに区間（点と点の間の時間）が出ます。区間は設定の「マーカー」で足せます。</p>
+            {pairSuggestion && <div className="inline-actions">
+              <span>{pairSuggestion.start} → {pairEndLabel(pairSuggestion.end)} を{pairSuggestion.count}回続けて打っています</span>
+              <button type="button" className="secondary-btn small" onClick={() => void onSaveSettings({ ...settings, markerPairs: [...(settings.markerPairs ?? []), { id: newId(), start: pairSuggestion.start, end: pairSuggestion.end, name: "" }] })}>区間にする</button>
+            </div>}
+          </>}
         </section>}
 
         {visible("people") && <section style={{ order: sectionOrder.indexOf("people") + 1 }}>

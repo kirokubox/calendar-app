@@ -234,6 +234,19 @@ export async function getSettings(): Promise<Settings> {
   return migrateSettings(stored);
 }
 
+/** マーカーの名前の変更・移行（v1.9.0）：マーカーと設定を1回で書く */
+export async function saveMarkersAndSettings(markers: Marker[], settings: Settings): Promise<void> {
+  const db = await openDb();
+  await new Promise<void>((resolve, reject) => {
+    const tx = db.transaction([MARKERS, SETTINGS], "readwrite");
+    for (const m of markers) tx.objectStore(MARKERS).put(m);
+    tx.objectStore(SETTINGS).put(settings, SETTINGS_KEY);
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error);
+  });
+}
+
 export async function saveSettings(settings: Settings): Promise<void> {
   await run<IDBValidKey>(SETTINGS, "readwrite", (s) => s.put(settings, SETTINGS_KEY));
 }

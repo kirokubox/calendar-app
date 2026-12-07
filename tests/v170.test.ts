@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { buildBackup, validateBackup } from "../src/backup.js";
 import { colorDisplayName } from "../src/colors.js";
 import { defaultSettings } from "../src/constants.js";
-import { LEGACY_MARKER_LABELS, markerCandidates, migrateMarkerLabels, nextMarkerCandidate } from "../src/markerLogic.js";
+import { LEGACY_MARKER_LABELS, markerCandidates, migrateMarkerLabels } from "../src/markerLogic.js";
 import { migrateSettings } from "../src/migrate.js";
 import { categoryName } from "../src/reviewLogic.js";
 import { orderHitsPastFirst } from "../src/searchLogic.js";
@@ -52,25 +52,10 @@ test("候補：自分で入れた候補のあと、直近90日でよく使った
   assert.deepEqual(markerCandidates(["出発"], markers, 2, "2026-12-06"), ["出発", "休憩", "到着"]);
 });
 
-test("次の候補：今日の最後の名前の直後に多かった名前（3回以上）。足りなければ出さない", () => {
-  const history = routine(WEEKDAYS, ["出発", "到着", "退出", "帰着"], ["08:00", "09:00", "18:00", "19:00"]);
-  // 今日（月曜）まだ無い → 仕事の日の最初に多かった名前
-  assert.equal(nextMarkerCandidate(history, "2026-12-07"), "出発");
-  assert.equal(nextMarkerCandidate([...history, mk("t1", "出発", "2026-12-07T08:00")], "2026-12-07"), "到着");
-  assert.equal(nextMarkerCandidate([...history, mk("t1", "帰着", "2026-12-07T19:00")], "2026-12-07"), null);
-  // 休みの日（日曜）は出さない
-  assert.equal(nextMarkerCandidate(history, "2026-12-06"), null);
-  // 2回だけでは出さない
-  assert.equal(nextMarkerCandidate(history.slice(0, 8), "2026-12-07"), null);
-});
-
-test("本人相当の架空データ：移行後も今までと同じ候補と次の候補", () => {
+test("本人相当の架空データ：移行後も今までと同じ候補", () => {
   const history = routine(WEEKDAYS, ["外出", "会社着", "会社発", "帰宅"], ["07:30", "08:40", "18:00", "19:10"]);
   const settings = migrateMarkerLabels({ ...defaultSettings(), markerLabels: undefined }, history);
   assert.deepEqual(markerCandidates(settings.markerLabels ?? [], history, 6, "2026-12-07").slice(0, 6), LEGACY_MARKER_LABELS);
-  assert.equal(nextMarkerCandidate(history, "2026-12-07"), "外出");
-  assert.equal(nextMarkerCandidate([...history, mk("t", "外出", "2026-12-07T07:30")], "2026-12-07"), "会社着");
-  assert.equal(nextMarkerCandidate([...history, mk("t", "外出", "2026-12-07T07:30"), mk("u", "会社着", "2026-12-07T08:40")], "2026-12-07"), "会社発");
 });
 
 test("色の名前に番号を出さない", () => {

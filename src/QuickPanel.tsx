@@ -4,7 +4,6 @@ import { TEXT_MAX } from "./textLimits";
 
 interface Props {
   markerCandidates: string[];
-  nextMarkerCandidate: string | null;
   /** ながらを始める候補（すでに継続中のラベルは除いてある） */
   sessionCandidates: string[];
   sleep: ActiveSleep | null;
@@ -19,7 +18,7 @@ interface Props {
  * 「いま」を1〜2タップで残す小さなパネル。入力シートは開かず、押した時点の時刻でそのまま保存する。
  * マーカー（時刻だけ）・ながらの開始（継続中のセッション）・就寝と起床。
  */
-export default function QuickPanel({ markerCandidates, nextMarkerCandidate, sessionCandidates, sleep, onMarker, onStartSession, onSleep, onWake, onClose }: Props) {
+export default function QuickPanel({ markerCandidates, sessionCandidates, sleep, onMarker, onStartSession, onSleep, onWake, onClose }: Props) {
   const [markerText, setMarkerText] = useState("");
   const [sessionText, setSessionText] = useState("");
 
@@ -33,15 +32,9 @@ export default function QuickPanel({ markerCandidates, nextMarkerCandidate, sess
         </div>
 
         <span className="field-label">マーカー（時刻だけ）</span>
-        {nextMarkerCandidate && (
-          <button type="button" className="quick-next" onClick={() => onMarker(nextMarkerCandidate)}>
-            <small>次の候補</small>
-            <strong>{nextMarkerCandidate}</strong>
-          </button>
-        )}
-        {markerCandidates.length === 0 && !nextMarkerCandidate && <p className="hint">名前を入れて記録すると、次から候補に出ます</p>}
+        {markerCandidates.length === 0 && <p className="hint">名前を入れて記録すると、次から候補に出ます</p>}
         <div className="quick-list">
-          {markerCandidates.filter((label) => label !== nextMarkerCandidate).map((label) => (
+          {markerCandidates.map((label) => (
             <button key={label} type="button" className="quick solid" onClick={() => onMarker(label)}>{label}</button>
           ))}
         </div>

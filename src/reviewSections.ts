@@ -2,7 +2,7 @@ import type { Settings } from "./types.js";
 
 export const REVIEW_SECTIONS = [
   ["diff", "前期間との差"], ["trend", "推移"], ["nagara", "ながら・重なり"],
-  ["place", "場所"], ["travel", "移動（マーカーの組）"],
+  ["place", "場所"], ["travel", "マーカー"],
   ["people", "人"], ["unconfirmed", "未確定の予定"],
 ] as const;
 

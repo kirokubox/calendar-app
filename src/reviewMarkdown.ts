@@ -6,7 +6,7 @@ import {
   overlapsPeriod, parentOf, periodDays, periodLabel, planChangesInPeriod, shiftPeriod, unconfirmedInPeriod, upcomingInPeriod, type Period,
 } from "./reviewLogic.js";
 import { displayTitle, titleTokens } from "./eventLogic.js";
-import { markerTimeLabel, markersInRange, markersWithGaps, travelPairSummaries } from "./markerLogic.js";
+import { formatClock, markerTimeLabel, markerTimeRows, markersInRange, markersWithGaps, pairSummaries, sleepStarts } from "./markerLogic.js";
 import { isOngoing, ongoingSessions, sessionInterval, sessionLabelsOverlapping } from "./nagaraLogic.js";
 import { planLabel } from "./planLogic.js";
 import type { ActiveSleep, CalendarEvent, Marker, Nagara, PlanRevision, Settings } from "./types.js";
@@ -79,7 +79,7 @@ export function buildReviewMarkdown(input: MarkdownInput): string {
   out.push("  - 明細の「ながら」列の（セッション：〜）は、そのイベントの時間に重なっていたセッション。イベントごとにながらを入れ直していなくても、ここから読める");
   out.push("  - 場所・移動は、イベントの場所欄（電車・徒歩などの移動手段を含む）と場所セッションから数える。場所が複数あるイベントは内訳が分からないので、別の列に分ける");
   out.push("  - 場所欄の1件は「大分類＞詳しい名前」（例：飲食店＞サイゼリヤ、移動＞電車）か大分類だけ（例：家）。大分類は 家・職場・作業場（作業をしに行く場所）・飲食店・外出先（作業以外をしに行く場所）・移動 の6つで、本人が入力のたびに選ぶ。「＞」のない場所は大分類を付ける前の記録（その場所の種類は名前から推測しない）");
-  out.push("  - マーカーは時刻だけの記録（外出・目的地着など）。時間構成には足さない。マーカーが無いことは「しなかった」ではなく「時刻未記録」");
+  out.push("  - マーカーは時刻だけの記録（開場・出発など）。時間構成には足さない。マーカーが無いことは「しなかった」ではなく「時刻未記録」");
   out.push("  - 日ごとの明細は実績・不明、ながら・場所セッション、マーカーだけ。予定は「3. 予定」と「4. キャンセルと予定の変更」に分けて載せる（予定を実績として読まない）");
   out.push("  - 明細の「予定」列は、その実績が対応する予定（予定通り・実績を入力で記録したもの）");
   out.push("  - 数値は事実の記録であり、良し悪しの評価は含まない。集中度・理解度・楽しさは時間からは分からない");
@@ -248,7 +248,7 @@ export function buildReviewMarkdown(input: MarkdownInput): string {
 
   // 6. マーカー
   out.push("## 6. マーカー（時刻だけの記録）", "");
-  out.push("隣り合う2つのマーカーの間の時間を出す（24時間を超えて離れたものはつなげない）。対応する組の移動時間は下表に別集計する。", "");
+  out.push("隣り合う2つのマーカーの間の時間を出す（24時間を超えて離れたものはつなげない）。名前ごとの時刻と、自分で決めた区間は下表に別集計する。", "");
   const gaps = markersWithGaps(markers).filter((g) => g.marker.at >= `${period.start}T00:00` && g.marker.at < `${period.end}T00:00`);
   out.push(
     ...(gaps.length > 0
@@ -263,11 +263,22 @@ export function buildReviewMarkdown(input: MarkdownInput): string {
       : ["（なし）"]),
     "",
   );
-  out.push("### 移動（マーカーの組）", "");
+  const markerTimes = markerTimeRows(markers, settings, period.start, period.end, nowLocal.slice(0, 10));
+  out.push("### 時刻（名前ごと）", "");
+  out.push("- ふだん＝その名前の時刻の中央値。0:00〜4:59は前の夜の続きとして並べる（日付の区切りは0時のまま）", "");
+  out.push(...(markerTimes.length > 0
+    ? table(["名前", "回数", "ふだん", "いちばん早い", "いちばん遅い"], markerTimes.map((r) => [r.label, String(r.count), formatClock(r.usual), formatClock(r.earliest), formatClock(r.latest)]))
+    : ["（なし）"]), "");
+  out.push("### 区間（自分で決めた始まりと終わりの間）", "");
+  out.push("- 始まりのあと、最初に来た終わりまで（間に別のマーカーがあってもよい。24時間以内）。就寝＝睡眠の始まり", "");
   out.push("- ふだん＝直近90日の回の中央値。その1.5倍を超えた回を「寄り道あり」として分ける（直近90日が5回未満なら分けない）。回数〜最長はふだんの回だけ", "");
-  out.push(...table(["組", "回数", "合計", "平均", "最短", "最長", "寄り道あり（回数・平均）"], travelPairSummaries(markers, period.start, period.end).map((r) => [
-    r.name, String(r.count), formatDuration(r.total), formatDuration(r.average), formatDuration(r.shortest), formatDuration(r.longest),
-    r.detourCount > 0 ? `${r.detourCount}回・${formatDuration(r.detourAverage)}` : "—",
-  ])), "");
+  const pairRows = pairSummaries(markers, settings.markerPairs ?? [], sleepStarts(events, settings, input.activeSleep ?? null), period.start, period.end)
+    .filter((r) => r.rows.length > 0);
+  out.push(...(pairRows.length > 0
+    ? table(["区間", "回数", "合計", "平均", "最短", "最長", "寄り道あり（回数・平均）"], pairRows.map((r) => [
+        r.name, String(r.count), formatDuration(r.total), formatDuration(r.average), formatDuration(r.shortest), formatDuration(r.longest),
+        r.detourCount > 0 ? `${r.detourCount}回・${formatDuration(r.detourAverage)}` : "—",
+      ]))
+    : ["（なし）"]), "");
   return out.join("\n").replace(/\n{3,}/g, "\n\n").trimEnd() + "\n";
 }

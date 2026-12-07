@@ -12,6 +12,7 @@ import { buildPhotoZip, readPhotoZip } from "./photoBackup";
 import { withThumbs } from "./photos";
 import { getAllPhotos } from "./storage";
 import LastItemsSettings from "./LastItemsSettings";
+import MarkerSettings from "./MarkerSettings";
 import RecurrenceSettings from "./RecurrenceSettings";
 import WorkdaySettings from "./WorkdaySettings";
 import { workWeekdaysOf } from "./workdayLogic";
@@ -29,6 +30,8 @@ interface Props {
   ruleMessage: string;
   onBack: () => void;
   onSaveSettings: (settings: Settings) => Promise<void>;
+  /** マーカーの名前を変える（v1.9.0） */
+  onRenameMarker: (from: string, to: string, includePast: boolean) => Promise<void>;
   onAddRule: () => void;
   onEditRule: (rule: RecurrenceRule) => void;
   onToggleRule: (rule: RecurrenceRule) => Promise<void>;
@@ -53,11 +56,11 @@ function displayDateTime(iso: string): string {
   return `${displayDate(local.slice(0, 10))} ${timePart(local)}`;
 }
 
-type SettingScreen = "home" | "start" | "week" | "plan" | "labels" | "parents" | "bedtime" | "work" | "last" | "recurrence" | "ai" | "ics" | "google" | "backup" | "about";
+type SettingScreen = "home" | "start" | "week" | "plan" | "labels" | "parents" | "bedtime" | "work" | "last" | "markers" | "recurrence" | "ai" | "ics" | "google" | "backup" | "about";
 const SCREEN_TITLE: Record<SettingScreen, string> = {
   home: "設定", start: "起動時の表示", week: "週の始まり", plan: "予定だけモード",
   labels: "色とカテゴリ名", parents: "親カテゴリの割り当て", bedtime: "就寝予定の時刻", work: "仕事と休み",
-  last: "前回からの日数", recurrence: "繰り返し", ai: "AI用の書き出し", ics: "ほかのカレンダーへ書き出し",
+  last: "前回からの日数", markers: "マーカー", recurrence: "繰り返し", ai: "AI用の書き出し", ics: "ほかのカレンダーへ書き出し",
   google: "Googleカレンダーから取り込み", backup: "バックアップ", about: "このアプリについて",
 };
 
@@ -101,7 +104,7 @@ function ChoiceList<T extends string | number>({ options, value, disabled, onPic
 }
 
 export default function SettingsView({
-  settings, events, nagara, revisions, recurrences, markers, activeSleep, ruleMessage, onBack, onSaveSettings, onAddRule, onEditRule, onToggleRule, onDeleteRecurrence, onRestore, onImportGoogle,
+  settings, events, nagara, revisions, recurrences, markers, activeSleep, ruleMessage, onBack, onSaveSettings, onRenameMarker, onAddRule, onEditRule, onToggleRule, onDeleteRecurrence, onRestore, onImportGoogle,
 }: Props) {
   const [labels, setLabels] = useState<Record<string, string>>({ ...settings.colorLabels });
   const [labelMessage, setLabelMessage] = useState("");
@@ -297,6 +300,7 @@ export default function SettingsView({
             <SettingRow label="就寝予定の時刻" value={`仕事前 ${settings.weekdayBedtime ?? "未設定"}・休日前 ${settings.holidayBedtime ?? "未設定"}`} onClick={() => setScreen("bedtime")} />
             <SettingRow label="仕事と休み" value={workSummary(settings)} onClick={() => setScreen("work")} />
             <SettingRow label="前回からの日数の項目" onClick={() => setScreen("last")} />
+            {!settings.planOnly && <SettingRow label="マーカー" onClick={() => setScreen("markers")} />}
             <SettingRow label="繰り返し" onClick={() => setScreen("recurrence")} />
           </section>
           <section className="settings-menu"><h2>データ</h2>
@@ -381,6 +385,16 @@ export default function SettingsView({
 
         {screen === "work" && <WorkdaySettings key={restoreCount} settings={settings} events={events} onSaveSettings={onSaveSettings} />}
         {screen === "last" && <LastItemsSettings key={restoreCount} settings={settings} onSaveSettings={onSaveSettings} />}
+
+        {screen === "markers" && <MarkerSettings
+          settings={settings}
+          markers={markers}
+          events={events}
+          activeSleep={activeSleep}
+          todayKey={dateKeyOf(new Date())}
+          onSaveSettings={onSaveSettings}
+          onRenameMarker={onRenameMarker}
+        />}
 
         {screen === "recurrence" && <RecurrenceSettings
           recurrences={recurrences}

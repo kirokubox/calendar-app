@@ -8,7 +8,7 @@ import {
 import { bedtimeSummary, nextPlanInfo } from "./bedtimeLogic";
 import { displayTitle, rangeForPlusButton, rangeFromTap, type Range } from "./eventLogic";
 import { allDayEventsOn } from "./layout";
-import { markerCandidates, markersForDay, migrateMarkerLabels, nextMarkerCandidate } from "./markerLogic";
+import { markerCandidates, markersForDay, migrateMarkerLabels, migrateMarkerPairs, renameMarkerLabel } from "./markerLogic";
 import { eventDefaults } from "./migrate";
 import {
   continueRange,
@@ -26,7 +26,7 @@ import {
 } from "./nagaraLogic";
 import {
   commitChanges, deleteMarker, deleteNagara, getActiveSleep, getAllEvents, getAllMarkers, getAllNagara, getAllRecurrences, getAllRevisions, getSettings,
-  newId, putMarker, putNagara, requestPersistentStorage, restoreAll, saveActiveSleep, saveSettings, type Changes,
+  newId, putMarker, putNagara, requestPersistentStorage, restoreAll, saveActiveSleep, saveMarkersAndSettings, saveSettings, type Changes,
 } from "./storage";
 import EventModal, { type EditScope, type ModalTab } from "./EventModal";
 import EventBlock, { eventStyle } from "./EventBlock";
@@ -210,14 +210,23 @@ export default function App() {
   const dayMarkers = useMemo(() => markersForDay(markers, dayKey), [markers, dayKey]);
   const labelsByEvent = useMemo(() => nagaraLabelMap(nagara), [nagara]);
   const running = useMemo(() => ongoingSessions(nagara), [nagara]);
-  const markerLabels = useMemo(() => markerCandidates(settings.markerLabels ?? [], markers, 6, todayKey), [settings.markerLabels, markers, todayKey]);
-  const nextMarkerLabel = useMemo(() => nextMarkerCandidate(markers, todayKey, (day) => isOffDay(day, events, settings)), [markers, todayKey, events, settings]);
+  const markerLabels = useMemo(
+    () => markerCandidates(settings.markerLabels ?? [], markers, 6, todayKey, settings.markerHidden ?? []),
+    [settings.markerLabels, settings.markerHidden, markers, todayKey],
+  );
 
-  // 本人前提をなくす移行（v1.7.0・K11）：マーカーの候補がまだ決まっていない設定に1回だけ入れる。復元で無くなったときも同じ
+  // 本人前提をなくす移行（v1.7.0・v1.9.0、K11）：マーカーの候補と区間がまだ決まっていない設定に1回だけ入れる。復元で無くなったときも同じ。
+  // 候補（v1.7.0）を先に決めてから区間（v1.9.0。昔の名前の書き換えを含む）を決め、1回で保存する（2つを別々に保存すると互いに上書きするため）
   useEffect(() => {
-    if (!loaded || settings.markerLabels !== undefined) return;
-    const next = migrateMarkerLabels(settings, markers);
-    void saveSettings(next).then(() => setSettings(next));
+    if (!loaded || (settings.markerLabels !== undefined && settings.markerPairs !== undefined)) return;
+    const withLabels = settings.markerLabels === undefined ? migrateMarkerLabels(settings, markers) : settings;
+    const pairs = migrateMarkerPairs(withLabels, markers, new Date().toISOString());
+    const next = pairs ? pairs.settings : withLabels;
+    const changed = pairs ? pairs.markers : [];
+    void saveMarkersAndSettings(changed, next).then(() => {
+      setSettings(next);
+      if (changed.length > 0) setMarkers((prev) => mergeById(prev, changed));
+    }).catch(reportError);
   }, [loaded, settings, markers]);
   // 日表示は今日を開いているとき、週表示は今日を含む週のとき（2026-11-21 本人「週表示でしか基本使ってない」）
   const showsToday = (viewMode === "day" && dayKey === todayKey) || (viewMode === "week" && weekKeys.includes(todayKey));
@@ -435,6 +444,14 @@ export default function App() {
   const storeMarker = async (m: Marker) => {
     await putMarker(m);
     setMarkers((prev) => [...prev.filter((x) => x.id !== m.id), m]);
+  };
+
+  /** マーカーの名前を変える（v1.9.0。管理画面から）。過去のマーカーも変えるときは、マーカーと設定を1回で書く */
+  const handleRenameMarker = async (from: string, to: string, includePast: boolean) => {
+    const r = renameMarkerLabel(markers, settings, from, to, includePast, new Date().toISOString());
+    await saveMarkersAndSettings(r.markers, r.settings);
+    setSettings(r.settings);
+    if (r.markers.length > 0) setMarkers((prev) => mergeById(prev, r.markers));
   };
 
   const removeMarker = async (id: string) => {
@@ -661,6 +678,7 @@ export default function App() {
           events={events}
           nagara={nagara}
           markers={markers}
+          activeSleep={activeSleep}
           settings={settings}
           nowLocal={nowLocal}
           kind={reviewKind}
@@ -721,6 +739,7 @@ export default function App() {
           ruleMessage={ruleMessage}
           onBack={() => { setRuleMessage(""); setView("calendar"); }}
           onSaveSettings={handleSaveSettings}
+          onRenameMarker={handleRenameMarker}
           onAddRule={() => { setRuleMessage(""); setModal({ mode: "rule", rule: newRuleDefaults(newId(), dateKeyOf(new Date())) }); }}
           onEditRule={(rule) => { setRuleMessage(""); setModal({ mode: "rule", rule }); }}
           onToggleRule={handleToggleRule}
@@ -917,7 +936,6 @@ export default function App() {
       {quickOpen && !settings.planOnly && (
         <QuickPanel
           markerCandidates={markerLabels}
-          nextMarkerCandidate={nextMarkerLabel}
           sessionCandidates={sessionLabels}
           sleep={activeSleep}
           onMarker={(label) => void addMarker(label)}

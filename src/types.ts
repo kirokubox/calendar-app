@@ -131,6 +131,16 @@ export interface Marker {
   updatedAt: string;
 }
 
+/** マーカーの区間（v1.9.0）。始まりの名前のあと、最初に来た終わりの名前までの時間を測る */
+export interface MarkerPair {
+  id: string;
+  start: string;
+  /** 終わりの名前。"__sleep__" は就寝（睡眠の始まり） */
+  end: string;
+  /** 区間の名前。空なら「始まり → 終わり」で出す */
+  name: string;
+}
+
 /** 就寝を押してから起床を押すまでの、記録中の睡眠。起床で睡眠イベントにする */
 export interface ActiveSleep {
   start: string;
@@ -165,6 +175,12 @@ export interface Settings {
   reviewSectionOrder?: string[];
   /** マーカーの候補として本人が入れた名前（並び順のまま出す）。無い＝まだ決めていない（v1.7.0より前のデータ）。起動時に migrateMarkerLabels で決まる */
   markerLabels?: string[];
+  /** 候補に出さないマーカーの名前（記録は消さない。v1.9.0） */
+  markerHidden?: string[];
+  /** 振り返りの「時刻」に出さないマーカーの名前（初めは空＝全部出す。v1.9.0） */
+  markerReviewHidden?: string[];
+  /** 自分で持つ区間（v1.9.0）。無い＝まだ移行していない。起動時に migrateMarkerPairs で決まる */
+  markerPairs?: MarkerPair[];
   /** 仕事の曜日（0=日〜6=土）。無ければ月〜金（v1.3.0） */
   workWeekdays?: number[];
   /** 祝日を休みにするか。無ければ休み（v1.3.0） */

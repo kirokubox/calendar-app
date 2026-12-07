@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { bedtimeSummary } from "../src/bedtimeLogic.js";
 import { defaultSettings } from "../src/constants.js";
-import { nextMarkerCandidate } from "../src/markerLogic.js";
 import { eventDefaults, migrateSettings } from "../src/migrate.js";
 import type { CalendarEvent } from "../src/types.js";
 import { hasCommuteSubcategory, isOffDay } from "../src/workdayLogic.js";
@@ -45,16 +44,6 @@ test("仕事の予定で決める：仕事の色の予定がある日だけ仕�
   const settings = { ...s, weekdayBedtime: "23:00", holidayBedtime: "01:00" };
   assert.equal(bedtimeSummary([shift], settings, "2026-12-04", "2026-12-04T20:00")?.bedtime, "2026-12-04T23:00");
   assert.equal(bedtimeSummary([], settings, "2026-12-06", "2026-12-06T20:00")?.bedtime, "2026-12-07T01:00");
-});
-
-test("次の候補は、休みの日の判定に合わせる（v1.3.0・v1.7.0）", () => {
-  const s = { ...defaultSettings(), workWeekdays: [6] };
-  // 土曜だけが仕事の人：過去3回の土曜の最初が「出発」
-  const history = ["2026-11-14", "2026-11-21", "2026-11-28"].map((d, i) => ({ id: `h${i}`, label: "出発", at: `${d}T08:00`, createdAt: `${d}T08:00`, updatedAt: `${d}T08:00` }));
-  assert.equal(nextMarkerCandidate(history, "2026-12-05", (d) => isOffDay(d, [], s)), "出発");
-  assert.equal(nextMarkerCandidate(history, "2026-12-07", (d) => isOffDay(d, [], s)), null);
-  // 渡さなければ土日・祝日を休みとし、土曜の履歴は数えない
-  assert.equal(nextMarkerCandidate(history, "2026-12-07"), null);
 });
 
 test("通勤の役目の細分類（v1.3.0）", () => {

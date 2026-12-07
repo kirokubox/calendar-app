@@ -1,6 +1,6 @@
 import { BACKUP_APP_NAME, COLOR_IDS } from "./constants.js";
 import { isLocalDateTime } from "./dateUtils.js";
-import { migrateEvent, migrateSettings, workSettingsOf } from "./migrate.js";
+import { isMarkerPairList, isStringArray, migrateEvent, migrateSettings, workSettingsOf } from "./migrate.js";
 import { normalizeRule } from "./recurrence.js";
 import type { BackupFile, CalendarEvent, Marker, Nagara, PlanRevision, RecurrenceRule, Settings } from "./types.js";
 
@@ -222,6 +222,12 @@ export function validateBackup(value: unknown): ValidationResult {
       (!Array.isArray(value.settings.markerLabels) || !value.settings.markerLabels.every((label) => typeof label === "string"))) {
     return { ok: false, reason: "settings.markerLabels が文字列の配列ではありません" };
   }
+  for (const key of ["markerHidden", "markerReviewHidden"] as const) {
+    if (value.settings[key] !== undefined && !isStringArray(value.settings[key])) return { ok: false, reason: `settings.${key} が文字列の配列ではありません` };
+  }
+  if (value.settings.markerPairs !== undefined && !isMarkerPairList(value.settings.markerPairs)) {
+    return { ok: false, reason: "settings.markerPairs の形が正しくありません" };
+  }
   if (lastItems !== undefined) {
     if (!Array.isArray(lastItems)) return { ok: false, reason: "settings.lastItems が配列ではありません" };
     for (const [i, x] of lastItems.entries()) {
@@ -243,6 +249,9 @@ export function validateBackup(value: unknown): ValidationResult {
         ...(migrated.hiddenReviewSections !== undefined ? { hiddenReviewSections: migrated.hiddenReviewSections } : {}),
         ...(migrated.reviewSectionOrder !== undefined ? { reviewSectionOrder: migrated.reviewSectionOrder } : {}),
         ...(migrated.markerLabels !== undefined ? { markerLabels: migrated.markerLabels } : {}),
+        ...(migrated.markerHidden !== undefined ? { markerHidden: migrated.markerHidden } : {}),
+        ...(migrated.markerReviewHidden !== undefined ? { markerReviewHidden: migrated.markerReviewHidden } : {}),
+        ...(migrated.markerPairs !== undefined ? { markerPairs: migrated.markerPairs } : {}),
         ...workSettingsOf(value.settings),
       },
     },
@@ -295,5 +304,8 @@ export function settingsForRestore(backup: BackupFile, sourceVersion: 1 | 2, cur
     hiddenReviewSections: current.hiddenReviewSections,
     reviewSectionOrder: current.reviewSectionOrder,
     markerLabels: current.markerLabels,
+    markerHidden: current.markerHidden,
+    markerReviewHidden: current.markerReviewHidden,
+    markerPairs: current.markerPairs,
   };
 }

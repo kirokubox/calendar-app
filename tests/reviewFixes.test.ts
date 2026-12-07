@@ -2,38 +2,28 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { nextPlanInfo } from "../src/bedtimeLogic.js";
 import { eventDefaults } from "../src/migrate.js";
-import { canonicalMarkerLabel, markerCandidates, pairTravelMarkers, travelPairSummaries } from "../src/markerLogic.js";
-import type { CalendarEvent, Marker } from "../src/types.js";
+import { pairSummaries } from "../src/markerLogic.js";
+import type { CalendarEvent, Marker, MarkerPair } from "../src/types.js";
 
-// 2026-11-23 レビュー反映（依頼書40）：寄り道を分ける・「家を出た」→「外出」・予定だけで使うときの次の予定
+// 2026-11-23 レビュー反映（依頼書40）：寄り道を分ける・予定だけで使うときの次の予定（v1.9.0 で区間を自分で決める形へ）
 const stamp = "2026-01-01T00:00:00.000Z";
 const mk = (id: string, label: string, at: string): Marker => ({ id, label, at, createdAt: stamp, updatedAt: stamp });
 
-/** 帰りの通勤（会社発→帰宅）を、指定の日・分で並べる */
+const BACK: MarkerPair = { id: "back", start: "退出", end: "帰着", name: "帰り" };
+
+/** 帰り（退出→帰着）を、指定の日・分で並べる */
 function homeTrips(trips: Array<[string, number]>): Marker[] {
   return trips.flatMap(([day, minutes], i) => {
     const end = new Date(`${day}T18:00:00`);
     end.setMinutes(end.getMinutes() + minutes);
     const at = `${day}T${String(end.getHours()).padStart(2, "0")}:${String(end.getMinutes()).padStart(2, "0")}`;
-    return [mk(`s${i}`, "会社発", `${day}T18:00`), mk(`e${i}`, "帰宅", at)];
+    return [mk(`s${i}`, "退出", `${day}T18:00`), mk(`e${i}`, "帰着", at)];
   });
 }
 
-test("古い「家を出た」は「外出」と同じものとして組になる", () => {
-  assert.equal(canonicalMarkerLabel("家を出た"), "外出");
-  assert.equal(canonicalMarkerLabel(" 帰宅 "), "帰宅");
-  const pairs = pairTravelMarkers([mk("a", "家を出た", "2026-11-02T07:20"), mk("b", "会社着", "2026-11-02T08:40"), mk("c", "外出", "2026-11-03T07:20"), mk("d", "会社着", "2026-11-03T08:35")]);
-  assert.deepEqual(pairs.map((p) => [p.key, p.minutes]), [["toWork", 80], ["toWork", 75]]);
-});
-
-test("候補に古い「家を出た」を「外出」と二重に出さない", () => {
-  const markers = [mk("a", "家を出た", "2026-11-02T07:20"), mk("b", "開場", "2026-11-02T17:00")];
-  assert.deepEqual(markerCandidates(["外出", "帰宅"], markers), ["外出", "帰宅", "開場"]);
-});
-
 test("ふだんの1.5倍を超えた回を寄り道ありとして分ける", () => {
   const markers = homeTrips([["2026-11-02", 70], ["2026-11-03", 80], ["2026-11-04", 75], ["2026-11-05", 160], ["2026-11-06", 85], ["2026-11-09", 120]]);
-  const home = travelPairSummaries(markers, "2026-11-01", "2026-12-01").find((r) => r.key === "fromWork")!;
+  const home = pairSummaries(markers, [BACK], [], "2026-11-01", "2026-12-01")[0];
   // ふだん＝中央値 (80+85)/2=82.5 → 1.5倍は123.75。160分だけが寄り道あり、120分はふだん
   assert.equal(home.usual, 82.5);
   assert.deepEqual([home.count, home.detourCount, home.detourAverage, home.longest], [5, 1, 160, 120]);
@@ -42,10 +32,10 @@ test("ふだんの1.5倍を超えた回を寄り道ありとして分ける", ()
 
 test("ちょうど1.5倍はふだん、直近90日が5回未満なら分けない", () => {
   const exact = homeTrips([["2026-11-02", 80], ["2026-11-03", 80], ["2026-11-04", 80], ["2026-11-05", 80], ["2026-11-06", 120]]);
-  const a = travelPairSummaries(exact, "2026-11-01", "2026-12-01").find((r) => r.key === "fromWork")!;
+  const a = pairSummaries(exact, [BACK], [], "2026-11-01", "2026-12-01")[0];
   assert.deepEqual([a.count, a.detourCount], [5, 0]);
   const few = homeTrips([["2026-11-02", 60], ["2026-11-03", 60], ["2026-11-04", 300]]);
-  const b = travelPairSummaries(few, "2026-11-01", "2026-12-01").find((r) => r.key === "fromWork")!;
+  const b = pairSummaries(few, [BACK], [], "2026-11-01", "2026-12-01")[0];
   assert.equal(b.usual, null);
   assert.deepEqual([b.count, b.detourCount, b.longest], [3, 0, 300]);
 });
