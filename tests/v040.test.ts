@@ -147,18 +147,18 @@ test("集計：場所ごとの時間はイベントの場所欄も数える。�
   ]);
 });
 
-test("細分類の自動判定：通勤と移動を分ける。場所欄が電車・徒歩なら移動", () => {
+test("細分類は題名・場所から決めない（v1.8.0。以前は通勤・移動・食事などを自動で分けていた）", () => {
   const events = [
     ev("a", "通勤/仮眠", "2026-10-08T07:00", "2026-10-08T08:00", { colorId: "3" }),
     ev("b", "移動→スーパー", "2026-10-08T12:00", "2026-10-08T12:30", { colorId: "3" }),
     ev("c", "ポケポケ→仮眠", "2026-10-08T13:00", "2026-10-08T14:00", { colorId: "3", places: ["電車"] }),
-    ev("d", "朝食", "2026-10-08T06:00", "2026-10-08T06:30", { colorId: "3", places: ["電車"] }),
+    ev("d", "朝食", "2026-10-08T06:00", "2026-10-08T06:30", { colorId: "3", places: ["電車"], subcategory: "食事" }),
   ];
   const s = computeReview(events, [], WEEK);
-  const sep = "\u0000";
-  assert.equal(s.byDetail[`3${sep}通勤`], 60);
-  assert.equal(s.byDetail[`3${sep}移動`], 90);
-  assert.equal(s.byDetail[`3${sep}食事`], 30, "タイトルで決まるものは場所より優先");
+  const sep = " ";
+  assert.equal(s.byDetail[`3${sep}`], 150);
+  assert.equal(s.byDetail[`3${sep}食事`], 30);
+  assert.equal(s.byDetail[`3${sep}通勤`], undefined);
 });
 
 test("イベントに重なっていたセッションのラベル", () => {

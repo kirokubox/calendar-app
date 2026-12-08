@@ -1,5 +1,6 @@
-import { useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import AutoGrowTextarea from "./AutoGrowTextarea";
+import { persistMessage } from "./platform";
 import { backupFileName, buildBackup, summarizeBackup, validateBackup, type BackupSummary } from "./backup";
 import { APP_VERSION, COLOR_HEX, COLOR_IDS, PARENT_CATEGORIES } from "./constants";
 import { colorDisplayName } from "./colors";
@@ -10,7 +11,7 @@ import GoogleImportSettings from "./GoogleImportSettings";
 import { Icon } from "./Icon";
 import { buildPhotoZip, readPhotoZip } from "./photoBackup";
 import { withThumbs } from "./photos";
-import { getAllPhotos } from "./storage";
+import { getAllPhotos, storagePersisted } from "./storage";
 import LastItemsSettings from "./LastItemsSettings";
 import MarkerSettings from "./MarkerSettings";
 import RecurrenceSettings from "./RecurrenceSettings";
@@ -56,12 +57,15 @@ function displayDateTime(iso: string): string {
   return `${displayDate(local.slice(0, 10))} ${timePart(local)}`;
 }
 
-type SettingScreen = "home" | "start" | "week" | "plan" | "labels" | "parents" | "bedtime" | "work" | "last" | "markers" | "recurrence" | "ai" | "ics" | "google" | "backup" | "about";
+// .ics の読み取り（ical.js）は大きいので、取り込みの画面を開いたときだけ読む（v1.8.0）
+const IcsImportSettings = lazy(() => import("./IcsImportSettings"));
+
+type SettingScreen = "home" | "start" | "week" | "plan" | "labels" | "parents" | "bedtime" | "work" | "last" | "markers" | "recurrence" | "ai" | "ics" | "icsImport" | "google" | "backup" | "about";
 const SCREEN_TITLE: Record<SettingScreen, string> = {
   home: "設定", start: "起動時の表示", week: "週の始まり", plan: "予定だけモード",
   labels: "色とカテゴリ名", parents: "親カテゴリの割り当て", bedtime: "就寝予定の時刻", work: "仕事と休み",
   last: "前回からの日数", markers: "マーカー", recurrence: "繰り返し", ai: "AI用の書き出し", ics: "ほかのカレンダーへ書き出し",
-  google: "Googleカレンダーから取り込み", backup: "バックアップ", about: "このアプリについて",
+  icsImport: "ほかのカレンダーから取り込み", google: "従来形式の取り込み", backup: "バックアップ", about: "このアプリについて",
 };
 
 /** 設定の一覧に出す「仕事と休み」の今の値（例：月〜金、月火木金、予定で決める） */
@@ -120,9 +124,17 @@ export default function SettingsView({
   const [restoreError, setRestoreError] = useState("");
   const [restoreMessage, setRestoreMessage] = useState("");
   const [busy, setBusy] = useState(false);
+  // 記録を消えにくくする設定の結果（v1.8.0）。undefined＝まだ読んでいない
+  const [persisted, setPersisted] = useState<boolean | null | undefined>(undefined);
   /** 復元のたびに増やし、「前回の一覧」の編集中の内容を読み直す */
   const [restoreCount, setRestoreCount] = useState(0);
   const [screen, setScreen] = useState<SettingScreen>("home");
+  useEffect(() => {
+    if (screen !== "backup") return;
+    let alive = true;
+    void storagePersisted().then((v) => { if (alive) setPersisted(v); });
+    return () => { alive = false; };
+  }, [screen]);
   const fileRef = useRef<HTMLInputElement>(null);
 
   const rows: Array<{ key: string; name: string }> = [
@@ -307,7 +319,8 @@ export default function SettingsView({
             <SettingRow label="バックアップ" onClick={() => setScreen("backup")} />
             <SettingRow label="AI用の書き出し" onClick={() => setScreen("ai")} />
             <SettingRow label="ほかのカレンダーへ書き出し" onClick={() => setScreen("ics")} />
-            <SettingRow label="Googleカレンダーから取り込み" onClick={() => setScreen("google")} />
+            <SettingRow label="ほかのカレンダーから取り込み" onClick={() => setScreen("icsImport")} />
+            <SettingRow label="従来形式の取り込み" onClick={() => setScreen("google")} />
           </section>
           <section className="settings-menu"><h2>このアプリについて</h2><SettingRow label="バージョン" value={APP_VERSION} onClick={() => setScreen("about")} /></section>
         </>}
@@ -409,6 +422,7 @@ export default function SettingsView({
 
         {screen === "ics" && <IcsExportSettings events={events} />}
 
+        {screen === "icsImport" && <Suspense fallback={<p className="hint">読み込んでいます…</p>}><IcsImportSettings events={events} onImport={onImportGoogle} /></Suspense>}
         {screen === "google" && <GoogleImportSettings events={events} onImport={onImportGoogle} />}
 
         {screen === "backup" && <section>
@@ -422,6 +436,8 @@ export default function SettingsView({
             </label>
           </div>
           <p className="settings-foot">写真も残すときは写真つきバックアップを使います。</p>
+          {/* v1.8.0：記録を消えにくくする設定の結果。iPhoneはホーム画面に追加しないと効かない */}
+          {persisted !== undefined && <p className={`settings-foot ${persisted ? "" : "persist-warn"}`}>{persistMessage(persisted)}</p>}
           {restoreError && <p className="notice error" role="alert">{restoreError}</p>}
           {restoreMessage && <p className="notice ok">{restoreMessage}</p>}
           {pending && (

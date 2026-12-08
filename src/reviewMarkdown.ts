@@ -129,7 +129,7 @@ export function buildReviewMarkdown(input: MarkdownInput): string {
     "",
   );
   out.push("### 場所の大分類ごとの時間", "");
-  out.push("大分類は本人が入力のたびに選んだもの（大分類のない古い記録は、家・職場・移動手段だけ自動、それ以外は未分類）。その大分類だけ＝大分類が1つのイベントと場所セッション。複数の大分類のうちの1つ＝大分類の違う場所を複数持つイベントの長さ（足し合わせない）。", "");
+  out.push("大分類は入力のたびに選んだもの（大分類のない古い記録は、家・職場・移動手段だけ自動、それ以外は未分類）。その大分類だけ＝大分類が1つのイベントと場所セッション。複数の大分類のうちの1つ＝大分類の違う場所を複数持つイベントの長さ（足し合わせない）。", "");
   out.push(
     ...(cur.placeKindTotals.length > 0
       ? table(["大分類", "その大分類だけ", "複数の大分類のうちの1つ"], cur.placeKindTotals.map((p) => [p.label, formatDuration(p.minutes), formatDuration(p.sharedMinutes)]))

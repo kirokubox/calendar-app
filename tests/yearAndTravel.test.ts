@@ -50,7 +50,7 @@ test("古い電車と通勤の寄り道を除き、含めると戻す", () => {
   const settings = defaultSettings();
   const period = periodOf("year", "2026-06-01", 1);
   const events = [
-    { ...event("commute", "通勤", "2026-01-02T08:00", "2026-01-02T09:00"), colorId: "3", people: ["同僚"], places: ["外出先＞売店"] },
+    { ...event("commute", "通勤", "2026-01-02T08:00", "2026-01-02T09:00"), colorId: "3", subcategory: "通勤", people: ["同僚"], places: ["外出先＞売店"] },
     { ...event("trip", "散歩", "2026-01-03T10:00", "2026-01-03T11:00"), places: ["電車", "外出先＞公園"] },
   ];
   const cutoff = "2026-02-01T00:00";

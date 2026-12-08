@@ -54,7 +54,7 @@ export function migrateEvent(raw: Rec): CalendarEvent {
     cancelReason: typeof raw.cancelReason === "string" ? raw.cancelReason : d.cancelReason,
     recurrenceId: strOrNull(raw.recurrenceId),
     recurrenceDate: strOrNull(raw.recurrenceDate),
-    source: raw.source === "google" ? "google" : "app",
+    source: raw.source === "google" || raw.source === "ics" ? raw.source : "app",
     googleEventId: strOrNull(raw.googleEventId),
     original: isRecord(raw.original) ? raw.original : null,
     importedAt: strOrNull(raw.importedAt),

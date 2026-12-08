@@ -742,3 +742,12 @@ button.welcome-row { cursor: pointer; }
 .diff-legend .swatch.frame { border: 1.5px solid var(--kb-text-2); box-sizing: border-box; }
 .diff-legend .swatch.over { background: var(--kb-text-3) repeating-linear-gradient(135deg, rgba(255, 255, 255, 0.6) 0 3px, transparent 3px 7px); }
 .diff-more { display: inline-flex; align-items: center; gap: 4px; margin-top: var(--kb-space-2); min-height: 40px; }
+/* v1.8.0：記録が消えることがある注意・iPhoneの案内 */
+.settings-foot.persist-warn { color: var(--kb-warning); }
+.welcome-ios { color: var(--kb-warning); font-weight: 600; }
+/* v1.8.0：旧URLの移行専用画面の帯（閉じられない） */
+.legacy-banner { margin: 6px 10px; padding: 10px 12px; border: 1px solid #f0c36d; background: var(--kb-warning-soft); border-radius: var(--kb-radius-m); display: flex; flex-direction: column; gap: 6px; flex: none; }
+.legacy-title { margin: 0; font-weight: 700; }
+.legacy-link { font-weight: 600; word-break: break-all; }
+.legacy-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.legacy-notes { margin: 0; padding-left: 1.2em; font-size: var(--kb-fs-xs); color: var(--kb-text-2); }
