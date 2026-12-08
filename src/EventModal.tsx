@@ -8,7 +8,7 @@ import { colorDisplayName } from "./colors";
 import { addDays, datePart, formatShortDate, joinLocal, timePart, toLocal, weekdayName } from "./dateUtils";
 import {
   allDayLastDate, autoKind, buildAllDayRange, colorForTitle, colorRecentSuggestions, colorSuggestions, deriveEndDate, isNextDay, peopleSuggestions, placeSuggestions, previousActualPlaces, shiftEnd, startDateKeepingEnd,
-  subcategorySuggestions, titleSuggestions, validateEvent, type Range,
+  titleSuggestions, validateEvent, type Range,
 } from "./eventLogic";
 import { holidayName } from "./holidays";
 import { eventDefaults } from "./migrate";
@@ -28,6 +28,7 @@ import type { CalendarEvent, ColorId, EventKind, Nagara, PlanRevision, Recurrenc
 import { TEXT_MAX } from "./textLimits";
 import { recordItemsOf } from "./recordItems";
 import { parsePlace, placeKindsOf } from "./placeLogic";
+import { subcategoryNamesOf } from "./subcategoryLogic";
 
 export type ModalTab = "event" | "session";
 /** 繰り返しから作った予定を編集したときの反映範囲 */
@@ -177,8 +178,9 @@ export default function EventModal({
   const suggestions = useMemo(() => titleSuggestions(events), [events]);
   const peopleList = useMemo(() => peopleSuggestions(events), [events]);
   const placeList = useMemo(() => placeSuggestions(events), [events]);
-  const subcategoryList = useMemo(() => subcategorySuggestions(events), [events]);
-  const colorSubcategories = useMemo(() => colorSuggestions(events, colorId, now.slice(0, 10), (event) => event.subcategory ? [event.subcategory] : []), [events, colorId, now]);
+  // 細分類の候補は、設定「細分類」のそのカテゴリの一覧（並びどおり。v2.3.0）
+  const colorSubcategories = useMemo(() => subcategoryNamesOf(settings, events, [], colorId ?? "default"), [settings, events, colorId]);
+  const subcategoryIsNew = subcategory.trim() !== "" && !colorSubcategories.includes(subcategory.trim());
   const colorPeople = useMemo(() => colorRecentSuggestions(events, colorId, now.slice(0, 10), (event) => event.people), [events, colorId, now]);
   const colorPlaces = useMemo(() => colorRecentSuggestions(events, colorId, now.slice(0, 10), (event) => event.places), [events, colorId, now]);
   const colorNagara = useMemo(() => {
@@ -607,8 +609,9 @@ export default function EventModal({
             listId="subcategory-suggestions"
             maxLength={TEXT_MAX.short}
             suggest={colorSubcategories.length > 0 && <div className="quick-list">{colorSubcategories.map((name) => <SuggestButton key={name} selected={name === subcategory.trim()} onPick={() => setSubcategory(name === subcategory.trim() ? "" : name)}>{name}</SuggestButton>)}</div>}
+            below={subcategoryIsNew && <p className="entry-note">「{subcategory.trim()}」を新しい細分類として足します</p>}
           />
-          <datalist id="subcategory-suggestions">{subcategoryList.map((name) => <option key={name} value={name} />)}</datalist>
+          <datalist id="subcategory-suggestions">{colorSubcategories.map((name) => <option key={name} value={name} />)}</datalist>
         </>}
 
         {showPeople && <ChipRow label="人" values={people} onChange={setPeople} suggestions={peopleList} priority={colorPeople} placeholder="一緒にいた人" listId="people-suggestions" />}

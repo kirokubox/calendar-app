@@ -14,7 +14,7 @@ export interface DiffBar {
   overPct: number;
   /** カテゴリの行の色キー */
   key?: string;
-  /** 大分類の棒の中のカテゴリの棒（v1.15.0。押すと開く）。同じ物差し・変化の大きい順 */
+  /** 大分類の棒の中のカテゴリの棒（v1.15.0。押すと開く）、カテゴリの棒の中の細分類の棒（v2.3.0）。同じ物差し・変化の大きい順 */
   children: DiffBar[];
 }
 
@@ -42,6 +42,8 @@ export function diffBars(rows: readonly DiffRow[]): DiffBar[] {
     children,
   });
   return top
-    .map((r) => bar(r, rows.filter((c) => c.depth === 1 && c.parent === r.name && live(c)).map((c) => bar(c, [])).sort(order)))
+    .map((r) => bar(r, rows.filter((c) => c.depth === 1 && c.parent === r.name && live(c))
+      .map((c) => bar(c, rows.filter((d) => d.depth === 2 && d.category !== undefined && d.category === c.key && live(d)).map((d) => bar(d, [])).sort(order)))
+      .sort(order)))
     .sort(order);
 }

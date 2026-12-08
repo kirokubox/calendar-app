@@ -640,9 +640,12 @@ section:not(.settings-menu) > .settings-foot { margin-left: 0; margin-right: 0; 
 .place-kind { min-height: 32px; padding: 0 12px; border: 1px solid var(--kb-line-strong); border-radius: var(--kb-radius-pill); background: #fff; color: var(--kb-text); font: inherit; font-size: 0.85rem; }
 .place-kinds .place-kind, .place-quick-list .quick { flex: none; }
 .place-quick-list { flex-wrap: nowrap; overflow-x: auto; min-width: 0; }
-.place-chip { max-width: 100%; min-width: 0; }
-.place-chip-text { min-width: 0; padding: 4px 2px; border: 0; background: none; color: inherit; font: inherit; text-align: left; white-space: normal; overflow-wrap: anywhere; }
-.place-chip-move { flex: none; padding: 4px 6px; border: 0; border-radius: var(--kb-radius-s); background: var(--kb-surface-2); color: var(--accent-dark); font: inherit; font-size: var(--kb-fs-xs); }
+.place-item { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px; max-width: 100%; min-width: 0; }
+.place-sep { color: var(--muted); }
+.place-item-text { min-width: 0; min-height: 44px; padding: 4px 2px; border: 0; background: none; color: inherit; font: inherit; text-align: left; white-space: normal; overflow-wrap: anywhere; border-radius: var(--kb-radius-s); }
+.place-item.active .place-item-text { background: var(--kb-surface-2); }
+.place-item-tools { display: inline-flex; gap: 4px; }
+.place-chip-move { flex: none; min-height: 44px; padding: 4px 8px; border: 0; border-radius: var(--kb-radius-s); background: var(--kb-surface-2); color: var(--accent-dark); font: inherit; font-size: var(--kb-fs-xs); }
 .place-chip-move:disabled { opacity: .35; }
 .place-kind.selected { border-color: var(--accent-dark); background: var(--kb-accent-soft); font-weight: 700; }
 
@@ -779,6 +782,7 @@ button.entry-row:active { background: var(--kb-surface-2); }
 .entry-suggest { display: flex; flex-direction: column; gap: var(--kb-space-2); padding: var(--kb-space-2) var(--kb-space-4); border-top: 1px solid var(--kb-line); background: var(--kb-surface-2); }
 .entry-suggest .place-kind { background: var(--kb-surface); }
 .entry-field .nagara-time { border-radius: 0; border-top: 1px solid var(--kb-line); padding: var(--kb-space-2) var(--kb-space-4); }
+.entry-note { margin: 0; padding: 0 var(--kb-space-4) var(--kb-space-2); color: var(--muted); font-size: var(--kb-fs-xs); }
 /* 日付と時刻の行：見出しの幅をほかの行と同じにし、欄の枠は消して行の線で区切る */
 .entry-rows > .date-time-row { grid-template-columns: 58px minmax(0, 1.3fr) minmax(0, 1fr); gap: var(--kb-space-2); min-height: 52px; padding: 0 var(--kb-space-4); border-top: 1px solid var(--kb-line); width: auto; }
 .entry-rows > .date-time-row input, .entry-rows .date-only-row input, .entry-rows .rule-time-row input { border: 0; background: transparent; padding: 6px 0; }

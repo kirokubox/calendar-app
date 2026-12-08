@@ -49,6 +49,7 @@ import WeekView from "./WeekView";
 import { mergeById, settingsForRestore } from "./backup";
 import { deriveRecordItems, recordItemsOf } from "./recordItems";
 import { migratePlaceSettings, renamePlaceKind } from "./placeLogic";
+import type { SubcategoryChange } from "./subcategoryLogic";
 import { parentOf, sleepParentOf } from "./parentLogic";
 import type { ActiveSleep, BackupFile, CalendarEvent, ColorId, Marker, Nagara, PlanRevision, RecurrenceRule, Settings, StartView, StoredPhoto } from "./types";
 
@@ -570,6 +571,14 @@ export default function App() {
     if (r.rules.length > 0) setRecurrences((prev) => mergeById(prev, r.rules));
   };
 
+  // 細分類の名前を変える・まとめる・消す（v2.3.0）：これまでの記録の細分類も一緒に書き換える
+  const handleChangeSubcategory = async (c: SubcategoryChange) => {
+    await saveRecordsAndSettings({ events: c.events, nagara: [], recurrences: c.rules }, c.settings);
+    setSettings(c.settings);
+    if (c.events.length > 0) setEvents((prev) => mergeById(prev, c.events));
+    if (c.rules.length > 0) setRecurrences((prev) => mergeById(prev, c.rules));
+  };
+
   const handleRestore = async (backup: BackupFile, sourceVersion: 1 | 2, photos: StoredPhoto[] = []) => {
     const nextSettings = settingsForRestore(backup, sourceVersion, settings);
     await restoreAll({
@@ -775,6 +784,7 @@ export default function App() {
           onSaveSettings={handleSaveSettings}
           onRenameMarker={handleRenameMarker}
           onRenamePlaceKind={handleRenamePlaceKind}
+          onChangeSubcategory={handleChangeSubcategory}
           onAddRule={() => { setRuleMessage(""); setModal({ mode: "rule", rule: newRuleDefaults(newId(), dateKeyOf(new Date())) }); }}
           onEditRule={(rule) => { setRuleMessage(""); setModal({ mode: "rule", rule }); }}
           onToggleRule={handleToggleRule}

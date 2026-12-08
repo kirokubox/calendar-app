@@ -79,6 +79,8 @@
     "src/diffBars.ts",
     "src/recordItems.ts",
     "tests/recordItems.test.ts",
-    "tests/diffBars.test.ts"
+    "tests/diffBars.test.ts",
+    "src/subcategoryLogic.ts",
+    "tests/subcategoryLogic.test.ts"
   ]
 }

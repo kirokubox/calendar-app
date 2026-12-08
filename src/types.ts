@@ -212,6 +212,8 @@ export interface Settings {
   parentCategories?: ParentDef[];
   /** Googleから取り込むときの色の対応。Googleの色キー → このアプリの色キー（v2.2.0。無い色はそのまま） */
   googleColorMap?: Record<string, string>;
+  /** 細分類の並び。カテゴリの色キー → 名前の並び（v2.3.0。無い・載っていない名前は、記録で使っている物を回数の多い順に後ろへ） */
+  subcategoryOrder?: Record<string, string[]>;
 }
 
 /** 記録する項目のオン・オフ。オフの項目は入力欄と振り返りの節を出さない（記録は消さない） */

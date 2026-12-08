@@ -557,6 +557,8 @@ export interface DiffRow {
   parent?: ParentCategory;
   /** カテゴリの行の色キー（v1.15.0 の横棒の色） */
   key?: string;
+  /** 細分類の行のカテゴリの色キー（v2.3.0 の横棒の3段目） */
+  category?: string;
 }
 
 /** 今期・前期・差（評価の言葉は付けない）。大分類の下にカテゴリ、その下に細分類（手で入れたものがあるときだけ）、最後に未記録 */
@@ -589,7 +591,7 @@ export function buildDiffRows(cur: ReviewStats, prev: ReviewStats, settings: Set
       rows.push({ name: x.name, now: x.now, prev: x.prev, diff: x.now - x.prev, depth: 1, parent, key: x.key });
       if (!x.details.some((d) => d.named)) continue;
       for (const d of [...x.details].sort((a, b) => b.now - a.now || a.name.localeCompare(b.name))) {
-        rows.push({ name: d.name, now: d.now, prev: d.prev, diff: d.now - d.prev, depth: 2, parent });
+        rows.push({ name: d.name, now: d.now, prev: d.prev, diff: d.now - d.prev, depth: 2, parent, category: x.key });
       }
     }
   }

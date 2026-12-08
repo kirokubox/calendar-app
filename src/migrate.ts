@@ -3,6 +3,7 @@ import { cleanNames, cleanWeekdays } from "./workdayLogic.js";
 import { isRecordItems } from "./recordItems.js";
 import { COLOR_KEYS, defaultCategoryParents, defaultSettings } from "./constants.js";
 import { defaultParentDefs, readParentDefs } from "./parentLogic.js";
+import { readSubcategoryOrder } from "./subcategoryLogic.js";
 import type { CalendarEvent, LastItem, MarkerPair, ParentCategory, Settings } from "./types.js";
 
 type Rec = Record<string, unknown>;
@@ -126,7 +127,14 @@ export function migrateSettings(raw: unknown): Settings {
     ...(isRecordItems(raw.recordItems) ? { recordItems: { ...raw.recordItems } } : {}),
     ...placeSettingsOf(raw),
     ...parentSettingsOf(raw),
+    ...subcategorySettingsOf(raw),
   };
+}
+
+/** 細分類の並び（v2.3.0）。形の違う値は捨てる */
+export function subcategorySettingsOf(raw: Record<string, unknown>): Pick<Settings, "subcategoryOrder"> {
+  const order = readSubcategoryOrder(raw.subcategoryOrder);
+  return order ? { subcategoryOrder: order } : {};
 }
 
 /** 大分類とGoogleの色の対応（v2.2.0）。形の違う値は捨てる */

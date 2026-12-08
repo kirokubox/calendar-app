@@ -90,6 +90,8 @@ export default function ReviewView({ events, nagara, markers, activeSleep = null
   const [showDiffTable, setShowDiffTable] = useState(false);
   // 差の横棒で開いている大分類（v1.15.0。押すとその中のカテゴリの棒が開く）
   const [openDiff, setOpenDiff] = useState<string | null>(null);
+  // 差の横棒で開いているカテゴリ（v2.3.0。押すとその中の細分類の棒が開く）
+  const [openDiffCategory, setOpenDiffCategory] = useState<string | null>(null);
   const categoryColorMap = useMemo(() => new Map(breakdown.parents.flatMap((p) => p.children.map((c) => [c.key, c.color] as const))), [breakdown]);
   const stackedBars = useMemo(() => stackedBarSeries(stats, target, settings), [stats, target, settings]);
   const trendBars = useMemo(() => kind === "year" ? monthlyTrend(stackedBars) : stackedBars, [kind, stackedBars]);
@@ -304,9 +306,24 @@ export default function ReviewView({ events, nagara, markers, activeSleep = null
                       </button>
                     : <DiffBarBody bar={b} label={label} color={color} />}
                   {open && <ul className="diff-bars diff-children">
-                    {b.children.map((c) => (
-                      <li key={c.key ?? c.name} className="diff-bar"><DiffBarBody bar={c} label={c.name} color={(c.key && categoryColorMap.get(c.key)) || detailColor(c.key ?? c.name)} /></li>
-                    ))}
+                    {b.children.map((c) => {
+                      const cColor = (c.key && categoryColorMap.get(c.key)) || detailColor(c.key ?? c.name);
+                      const cId = c.key ?? c.name;
+                      const cOpen = openDiffCategory === cId && c.children.length > 0;
+                      // v2.3.0：カテゴリの棒を押すと、その中の細分類の棒（細分類を入れた記録があるカテゴリだけ）
+                      return (
+                        <li key={cId} className="diff-bar">
+                          {c.children.length > 0
+                            ? <button type="button" className="diff-bar-btn" aria-expanded={cOpen} aria-label={`${c.name}の中の細分類を${cOpen ? "閉じる" : "見る"}`} onClick={() => setOpenDiffCategory(cOpen ? null : cId)}>
+                                <DiffBarBody bar={c} label={c.name} color={cColor} chevron={cOpen ? "chevron-up" : "chevron-down"} />
+                              </button>
+                            : <DiffBarBody bar={c} label={c.name} color={cColor} />}
+                          {cOpen && <ul className="diff-bars diff-children">
+                            {c.children.map((d) => <li key={d.name} className="diff-bar"><DiffBarBody bar={d} label={d.name} color={cColor} /></li>)}
+                          </ul>}
+                        </li>
+                      );
+                    })}
                   </ul>}
                 </li>
               );

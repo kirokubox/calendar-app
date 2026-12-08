@@ -1,6 +1,5 @@
 import { useState } from "react";
 import { addChipValue, moveItem, recentQuickCandidates } from "./eventLogic";
-import { Icon } from "./Icon";
 import { formatPlace, parsePlace } from "./placeLogic";
 import RowField, { SuggestButton } from "./RowField";
 import { TEXT_MAX } from "./textLimits";
@@ -19,7 +18,7 @@ interface Props {
 
 /**
  * 場所・移動の行（v2.1.0で入力シートの行の形にした）。押して入力しているあいだ、行の下に場所の種類と候補を出す。
- * 1件は「種類＞名前」の文字で持つ（種類だけ・名前だけでもよい）。選んだ場所を押すと前後へ動かせる。
+ * 1件は「種類＞名前」の文字で持つ（種類だけ・名前だけでもよい）。選んだ場所は文字で並べ、押すと前後へ動かす・外すが出る（v2.3.0）。
  */
 export default function PlaceInput({ values, onChange, suggestions, fixed, listId, priority = [], previous = [], kinds }: Props) {
   const [kind, setKind] = useState<string | null>(null);
@@ -50,14 +49,18 @@ export default function PlaceInput({ values, onChange, suggestions, fixed, listI
   // 種類の名前だけの候補は、すぐ上の種類のボタンと重なるので出さない
   const quick = recentQuickCandidates(priority, [...suggestions, ...fixed], values).filter((s) => !kinds.includes(s));
 
+  // 選んだ場所は、閲覧の画面と同じ「家＞自宅 → 職場」の文字で並べる（v2.3.0。チップの枠をやめた）。押した場所にだけ、前へ・後ろへ・外すを出す
   const chips = values.map((v, i) => (
-    <span key={v} className="chip place-chip">
-      <button type="button" className="place-chip-text" aria-expanded={activeChip === v} onClick={() => setActiveChip(activeChip === v ? null : v)}>{v}</button>
-      {activeChip === v && <>
-        <button type="button" className="place-chip-move" disabled={i === 0} onClick={() => onChange(moveItem(values, i, -1))}>前へ</button>
-        <button type="button" className="place-chip-move" disabled={i === values.length - 1} onClick={() => onChange(moveItem(values, i, 1))}>後ろへ</button>
-      </>}
-      <button type="button" className="chip-mini" aria-label={`${v}を外す`} onClick={() => onChange(values.filter((x) => x !== v))}><Icon name="x" size={14} /></button>
+    <span key={v} className={`place-item${activeChip === v ? " active" : ""}`}>
+      {i > 0 && <span className="place-sep" aria-hidden="true">→</span>}
+      <button type="button" className="place-item-text" aria-expanded={activeChip === v} aria-label={`${v}（押すと並べ替え・外す）`} onClick={() => setActiveChip(activeChip === v ? null : v)}>{v}</button>
+      {activeChip === v && <span className="place-item-tools">
+        {values.length > 1 && <>
+          <button type="button" className="place-chip-move" disabled={i === 0} onClick={() => onChange(moveItem(values, i, -1))}>前へ</button>
+          <button type="button" className="place-chip-move" disabled={i === values.length - 1} onClick={() => onChange(moveItem(values, i, 1))}>後ろへ</button>
+        </>}
+        <button type="button" className="place-chip-move" onClick={() => { onChange(values.filter((x) => x !== v)); setActiveChip(null); }}>外す</button>
+      </span>}
     </span>
   ));
 
