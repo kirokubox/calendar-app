@@ -751,3 +751,9 @@ button.welcome-row { cursor: pointer; }
 .legacy-link { font-weight: 600; word-break: break-all; }
 .legacy-actions { display: flex; flex-wrap: wrap; gap: 6px; }
 .legacy-notes { margin: 0; padding-left: 1.2em; font-size: var(--kb-fs-xs); color: var(--kb-text-2); }
+
+/* v1.15.0 差の横棒：押すとカテゴリの棒が開く。寄り道の基準の一覧 */
+.diff-bar-btn { display: block; width: 100%; padding: 0; border: 0; background: transparent; color: inherit; text-align: left; font: inherit; min-height: 44px; }
+.diff-bar-name svg { color: var(--kb-text-2); }
+.diff-children { margin: var(--kb-space-2) 0 0 14px; padding-left: 10px; border-left: 2px solid var(--kb-line); }
+.detour-rules { list-style: none; margin: var(--kb-space-2) 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }

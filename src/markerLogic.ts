@@ -93,6 +93,10 @@ export const TRAVEL_USUAL_DAYS = 90;
 export const TRAVEL_USUAL_MIN_COUNT = 5;
 /** ふだん（中央値）のこの倍を超えたら「寄り道あり」 */
 export const TRAVEL_DETOUR_RATIO = 1.5;
+/** 寄り道ありの基準（ふだんのこの分を超えたら）。ふだんが決まらない（回数が足りない）ときは null（v1.15.0） */
+export function detourThreshold(usual: number | null): number | null {
+  return usual === null ? null : Math.round(usual * TRAVEL_DETOUR_RATIO);
+}
 
 export interface PairRow extends PairRun { detour: boolean }
 

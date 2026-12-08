@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { defaultSettings } from "../src/constants.js";
 import { eventDefaults } from "../src/migrate.js";
-import { pairRuns, pairSummaries } from "../src/markerLogic.js";
+import { detourThreshold, pairRuns, pairSummaries } from "../src/markerLogic.js";
 import { computeReview, equivalentPreviousCutoff, periodOf, planOnlyReviewEvents, shiftPeriod } from "../src/reviewLogic.js";
 import { isRoutineEvent, isRoutinePlace, yearPeople, yearPlaces, yearMonths } from "../src/yearLogic.js";
 import type { CalendarEvent, Marker } from "../src/types.js";
@@ -114,4 +114,10 @@ test("予定専用の振り返りは有効な予定だけを数え、元デー�
   assert.equal(mapped[0].kind, "actual");
   assert.equal(plan.kind, "plan");
   assert.equal(computeReview(mapped, [], periodOf("month", "2026-01-02", 1)).byColor.default, 60);
+});
+
+test("寄り道の基準：ふだんの1.5倍（分に丸める）。ふだんが決まらなければ null（v1.15.0）", () => {
+  assert.equal(detourThreshold(52), 78);
+  assert.equal(detourThreshold(45), 68);
+  assert.equal(detourThreshold(null), null);
 });

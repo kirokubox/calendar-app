@@ -6,7 +6,7 @@ import {
   overlapsPeriod, parentOf, periodDays, periodLabel, planChangesInPeriod, shiftPeriod, unconfirmedInPeriod, upcomingInPeriod, type Period,
 } from "./reviewLogic.js";
 import { displayTitle, titleTokens } from "./eventLogic.js";
-import { formatClock, markerTimeLabel, markerTimeRows, markersInRange, markersWithGaps, pairSummaries, sleepStarts } from "./markerLogic.js";
+import { detourThreshold, formatClock, markerTimeLabel, markerTimeRows, markersInRange, markersWithGaps, pairSummaries, sleepStarts } from "./markerLogic.js";
 import { isOngoing, ongoingSessions, sessionInterval, sessionLabelsOverlapping } from "./nagaraLogic.js";
 import { planLabel } from "./planLogic.js";
 import type { ActiveSleep, CalendarEvent, Marker, Nagara, PlanRevision, Settings } from "./types.js";
@@ -275,8 +275,9 @@ export function buildReviewMarkdown(input: MarkdownInput): string {
   const pairRows = pairSummaries(markers, settings.markerPairs ?? [], sleepStarts(events, settings, input.activeSleep ?? null), period.start, period.end)
     .filter((r) => r.rows.length > 0);
   out.push(...(pairRows.length > 0
-    ? table(["区間", "回数", "合計", "平均", "最短", "最長", "寄り道あり（回数・平均）"], pairRows.map((r) => [
+    ? table(["区間", "回数", "合計", "平均", "最短", "最長", "寄り道の基準", "寄り道あり（回数・平均）"], pairRows.map((r) => [
         r.name, String(r.count), formatDuration(r.total), formatDuration(r.average), formatDuration(r.shortest), formatDuration(r.longest),
+        detourThreshold(r.usual) !== null ? `${formatDuration(detourThreshold(r.usual)!)}超` : "—",
         r.detourCount > 0 ? `${r.detourCount}回・${formatDuration(r.detourAverage)}` : "—",
       ]))
     : ["（なし）"]), "");

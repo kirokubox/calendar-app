@@ -12,6 +12,10 @@ export interface DiffBar {
   fillPct: number;
   /** 斜線（前期を超えて増えた分）の幅。減ったときは0 */
   overPct: number;
+  /** カテゴリの行の色キー */
+  key?: string;
+  /** 大分類の棒の中のカテゴリの棒（v1.15.0。押すと開く）。同じ物差し・変化の大きい順 */
+  children: DiffBar[];
 }
 
 const EPS = 0.5;
@@ -21,18 +25,23 @@ const EPS = 0.5;
  * 並びは変化の大きい順（同じなら今期の多い順）。長さは全部の棒で同じ物差し（今期・前期でいちばん長い値）。
  */
 export function diffBars(rows: readonly DiffRow[]): DiffBar[] {
-  const top = rows.filter((r) => r.depth === 0 && (r.now > EPS || r.prev > EPS));
+  const live = (r: DiffRow) => r.now > EPS || r.prev > EPS;
+  const top = rows.filter((r) => r.depth === 0 && live(r));
   const max = Math.max(0, ...top.map((r) => Math.max(r.now, r.prev)));
   const pct = (v: number) => (max > 0 ? (v / max) * 100 : 0);
+  const order = (a: DiffBar, b: DiffBar) => Math.abs(b.diff) - Math.abs(a.diff) || b.now - a.now;
+  const bar = (r: DiffRow, children: DiffBar[]): DiffBar => ({
+    name: r.name,
+    now: r.now,
+    prev: r.prev,
+    diff: r.diff,
+    prevPct: pct(r.prev),
+    fillPct: pct(Math.min(r.now, r.prev)),
+    overPct: pct(Math.max(0, r.now - r.prev)),
+    ...(r.key ? { key: r.key } : {}),
+    children,
+  });
   return top
-    .map((r) => ({
-      name: r.name,
-      now: r.now,
-      prev: r.prev,
-      diff: r.diff,
-      prevPct: pct(r.prev),
-      fillPct: pct(Math.min(r.now, r.prev)),
-      overPct: pct(Math.max(0, r.now - r.prev)),
-    }))
-    .sort((a, b) => Math.abs(b.diff) - Math.abs(a.diff) || b.now - a.now);
+    .map((r) => bar(r, rows.filter((c) => c.depth === 1 && c.parent === r.name && live(c)).map((c) => bar(c, [])).sort(order)))
+    .sort(order);
 }

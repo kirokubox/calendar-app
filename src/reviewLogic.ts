@@ -558,6 +558,8 @@ export interface DiffRow {
   depth: 0 | 1 | 2;
   /** カテゴリ・細分類の行の大分類（v1.15.0 の横棒で使う） */
   parent?: ParentCategory;
+  /** カテゴリの行の色キー（v1.15.0 の横棒の色） */
+  key?: string;
 }
 
 /** 今期・前期・差（評価の言葉は付けない）。大分類の下にカテゴリ、その下に細分類（手で入れたものがあるときだけ）、最後に未記録 */
@@ -587,7 +589,7 @@ export function buildDiffRows(cur: ReviewStats, prev: ReviewStats, settings: Set
     const pv = kids.reduce((s, x) => s + x.prev, 0);
     rows.push({ name: parent, now, prev: pv, diff: now - pv, depth: 0 });
     for (const x of kids) {
-      rows.push({ name: x.name, now: x.now, prev: x.prev, diff: x.now - x.prev, depth: 1, parent });
+      rows.push({ name: x.name, now: x.now, prev: x.prev, diff: x.now - x.prev, depth: 1, parent, key: x.key });
       if (!x.details.some((d) => d.named)) continue;
       for (const d of [...x.details].sort((a, b) => b.now - a.now || a.name.localeCompare(b.name))) {
         rows.push({ name: d.name, now: d.now, prev: d.prev, diff: d.now - d.prev, depth: 2, parent });

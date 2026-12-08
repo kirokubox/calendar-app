@@ -4,9 +4,9 @@ import { COLOR_KEYS, PARENT_CATEGORIES, PARENT_COLORS } from "./constants";
 import { formatShortDate } from "./dateUtils";
 import { displayTitle } from "./eventLogic";
 import { Icon } from "./Icon";
-import { formatClock, markerTimeRows, pairSummaries, sleepStarts, suggestPairs, pairEndLabel } from "./markerLogic";
+import { detourThreshold, formatClock, markerTimeRows, pairSummaries, sleepStarts, suggestPairs, pairEndLabel } from "./markerLogic";
 import { newId } from "./storage";
-import { diffBars } from "./diffBars";
+import { diffBars, type DiffBar } from "./diffBars";
 import { monthlyTrend, yearMonths, yearPeople, yearPlaces } from "./yearLogic";
 import { PieChart, StackedBarChart, StackedDetailPanel, type PieSlice } from "./ReviewCharts";
 import { availableReviewSections, hiddenReviewSections, isReviewSectionVisible, moveReviewSection, reviewSectionOrder, REVIEW_SECTIONS } from "./reviewSections";
@@ -86,6 +86,9 @@ export default function ReviewView({ events, nagara, markers, activeSleep = null
   const diffRows = useMemo(() => buildDiffRows(stats, prevStats, settings), [stats, prevStats, settings]);
   const bars = useMemo(() => diffBars(diffRows), [diffRows]);
   const [showDiffTable, setShowDiffTable] = useState(false);
+  // 差の横棒で開いている大分類（v1.15.0。押すとその中のカテゴリの棒が開く）
+  const [openDiff, setOpenDiff] = useState<string | null>(null);
+  const categoryColorMap = useMemo(() => new Map(breakdown.parents.flatMap((p) => p.children.map((c) => [c.key, c.color] as const))), [breakdown]);
   const stackedBars = useMemo(() => stackedBarSeries(stats, target, settings), [stats, target, settings]);
   const trendBars = useMemo(() => kind === "year" ? monthlyTrend(stackedBars) : stackedBars, [kind, stackedBars]);
   const months = useMemo(() => kind === "year" ? yearMonths(stats, settings) : [], [kind, stats, settings]);
@@ -283,22 +286,24 @@ export default function ReviewView({ events, nagara, markers, activeSleep = null
         {visible("diff") && <section style={{ order: sectionOrder.indexOf("diff") + 1 }}>
           <h2>前期間との差</h2>
           <p className="hint">前期間：{periodLabel(prevPeriod)}{partialPeriod ? "（今期と同じ経過時間まで）" : ""}</p>
-          {/* v1.10.0：区分ごとの横棒。枠＝前期、塗り＝今期、はみ出た斜線＝増えた分。変化の大きい順 */}
+          {/* v1.10.0：大分類ごとの横棒（v1.15.0：押すとカテゴリの棒）。枠＝前期、塗り＝今期、はみ出た斜線＝増えた分。変化の大きい順 */}
           <ul className="diff-bars">
             {bars.map((b) => {
               const color = PARENT_COLORS[b.name] ?? PARENT_COLORS["その他"];
               const label = b.name === "未記録" ? unrecordedLabel : b.name;
+              const open = openDiff === b.name && b.children.length > 0;
               return (
                 <li key={b.name} className="diff-bar">
-                  <div className="diff-bar-head">
-                    <span className="diff-bar-name"><i className="dot" style={{ background: color }} />{label}</span>
-                    <span className="diff-bar-value">{formatDuration(b.now)}<b className={b.diff > 0.5 ? "up" : b.diff < -0.5 ? "down" : ""}>{formatSigned(b.diff)}</b></span>
-                  </div>
-                  <div className="diff-track" role="img" aria-label={`${label}：今期 ${formatDuration(b.now)}、前期 ${formatDuration(b.prev)}、差 ${formatSigned(b.diff)}`}>
-                    <span className="diff-prev" style={{ width: `${b.prevPct}%` }} />
-                    <span className="diff-fill" style={{ width: `${b.fillPct}%`, background: color }} />
-                    {b.overPct > 0 && <span className="diff-over" style={{ left: `${b.prevPct}%`, width: `${b.overPct}%`, backgroundColor: color }} />}
-                  </div>
+                  {b.children.length > 0
+                    ? <button type="button" className="diff-bar-btn" aria-expanded={open} aria-label={`${label}の中のカテゴリを${open ? "閉じる" : "見る"}`} onClick={() => setOpenDiff(open ? null : b.name)}>
+                        <DiffBarBody bar={b} label={label} color={color} chevron={open ? "chevron-up" : "chevron-down"} />
+                      </button>
+                    : <DiffBarBody bar={b} label={label} color={color} />}
+                  {open && <ul className="diff-bars diff-children">
+                    {b.children.map((c) => (
+                      <li key={c.key ?? c.name} className="diff-bar"><DiffBarBody bar={c} label={c.name} color={(c.key && categoryColorMap.get(c.key)) || detailColor(c.key ?? c.name)} /></li>
+                    ))}
+                  </ul>}
                 </li>
               );
             })}
@@ -473,7 +478,14 @@ export default function ReviewView({ events, nagara, markers, activeSleep = null
             {travel.filter((r) => r.key === openTravel).map((r) => <div key={r.key} className="table-scroll"><h3>{r.name}：日ごとの一覧</h3><table className="data-table"><thead><tr><th>日付</th><th>時刻</th><th>かかった時間</th></tr></thead><tbody>
               {r.rows.map((p) => <tr key={p.start.id}><td>{formatShortDate(p.start.at.slice(0, 10))}</td><td>{p.start.at.slice(11)}〜{p.endAt.slice(11)}</td><td>{formatDuration(p.minutes)}{p.detour ? "（寄り道あり）" : ""}</td></tr>)}
             </tbody></table></div>)}
-            <p className="hint">始まりのあと、最初に来た終わりまでの時間です（24時間以内）。ふだんの1.5倍を超えた回は「寄り道あり」です。区間は設定の「マーカー」で足せます。</p>
+            {/* 寄り道の基準（v1.15.0。本人「面白そうだしそのままする」。なぜその回が寄り道かを画面で分かるように） */}
+            <ul className="detour-rules hint">
+              {travel.map((r) => {
+                const limit = detourThreshold(r.usual);
+                return <li key={r.key}>{r.name}：{limit !== null && r.usual !== null ? <>ふだん <span className="nw">{formatDuration(r.usual)}</span>・<span className="nw">{formatDuration(limit)}</span>を超えたら寄り道</> : "直近90日が5回未満なので、寄り道を分けていません"}</li>;
+              })}
+            </ul>
+            <p className="hint">始まりのあと、最初に来た終わりまでの時間です（24時間以内）。ふだん＝直近90日の真ん中の値で、その1.5倍を超えた回は「寄り道あり」です。区間は設定の「マーカー」で足せます。</p>
           </> : <>
             <p className="hint">打った点がたまると、ここに区間（点と点の間の時間）が出ます。区間は設定の「マーカー」で足せます。</p>
             {pairSuggestion && <div className="inline-actions">
@@ -558,6 +570,23 @@ function ShareDetail({ color, name, minutes, days, total, scopeName, scopeMinute
         <br />
         <span className="share-sub">全体 <span className="nw">{formatPercent(minutes, total)}</span>／{scopeName}内 <span className="nw">{formatPercent(minutes, scopeMinutes)}</span></span>
       </span>
+    </>
+  );
+}
+
+/** 差の横棒の1本（頭の行と棒）。v1.10.0、v1.15.0でカテゴリの棒にも使う */
+function DiffBarBody({ bar, label, color, chevron }: { bar: DiffBar; label: string; color: string; chevron?: "chevron-up" | "chevron-down" }) {
+  return (
+    <>
+      <div className="diff-bar-head">
+        <span className="diff-bar-name"><i className="dot" style={{ background: color }} />{label}{chevron && <Icon name={chevron} size={14} />}</span>
+        <span className="diff-bar-value">{formatDuration(bar.now)}<b className={bar.diff > 0.5 ? "up" : bar.diff < -0.5 ? "down" : ""}>{formatSigned(bar.diff)}</b></span>
+      </div>
+      <div className="diff-track" role="img" aria-label={`${label}：今期 ${formatDuration(bar.now)}、前期 ${formatDuration(bar.prev)}、差 ${formatSigned(bar.diff)}`}>
+        <span className="diff-prev" style={{ width: `${bar.prevPct}%` }} />
+        <span className="diff-fill" style={{ width: `${bar.fillPct}%`, background: color }} />
+        {bar.overPct > 0 && <span className="diff-over" style={{ left: `${bar.prevPct}%`, width: `${bar.overPct}%`, backgroundColor: color }} />}
+      </div>
     </>
   );
 }
