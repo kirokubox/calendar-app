@@ -177,10 +177,6 @@ button { cursor: pointer; }
 .color-chip i { width: 16px; height: 16px; border-radius: 50%; display: inline-block; flex: none; }
 .color-chip.selected { border-color: var(--accent-dark); background: var(--kb-accent-soft); font-weight: 700; }
 .link-btn { align-self: flex-start; border: 0; background: transparent; color: var(--accent-dark); padding: 4px 0; font-size: 0.85rem; text-decoration: underline; }
-/* v1.16.0：入力の項目は箱に入れず、タイトル・時刻・色と同じ並びにする（「詳細」の折りたたみをやめた） */
-.detail { display: flex; flex-direction: column; gap: 12px; }
-.detail .chip-add { flex-wrap: nowrap; }
-.detail .chip-add input { min-width: 0; flex: 1 1 auto; }
 .segmented { display: inline-flex; border: 1px solid var(--kb-line-strong); border-radius: var(--kb-radius-s); overflow: hidden; align-self: flex-start; }
 .segmented button { border: 0; background: #fff; padding: 8px 18px; }
 .segmented button.on { background: var(--accent); color: var(--kb-on-accent); font-weight: 700; }
@@ -756,3 +752,50 @@ button.welcome-row { cursor: pointer; }
 .diff-children { margin: var(--kb-space-2) 0 0 14px; padding-left: 10px; border-left: 2px solid var(--kb-line); }
 .detour-rules { list-style: none; margin: var(--kb-space-2) 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
 .inline-actions .danger-text { color: var(--kb-danger); }
+
+/* v2.1.0 入力シート：おかね感覚の入力と同じ形。1枚のカードに、左の見出しを同じ幅・同じ大きさにした行を並べる */
+.entry-rows { flex: none; background: var(--kb-surface); border: 1px solid var(--kb-line-strong); border-radius: var(--kb-radius-m); overflow: hidden; }
+.entry-row {
+  position: relative; width: 100%; display: flex; align-items: center; gap: var(--kb-space-2); min-height: 52px; padding: 0 var(--kb-space-4);
+  border: 0; border-top: 1px solid var(--kb-line); background: transparent; text-align: left; font: inherit; font-size: var(--kb-fs-m); color: var(--kb-text);
+}
+.entry-rows > :first-child, .entry-rows > .entry-field:first-child > .entry-row { border-top: 0; }
+button.entry-row:active { background: var(--kb-surface-2); }
+.entry-row.active, .entry-rows > label.entry-row:focus-within { background: var(--kb-accent-soft); }
+.entry-label, .entry-rows > .date-time-row > .row-label { flex: none; width: 58px; color: var(--kb-text-2); font-size: var(--kb-fs-s); font-weight: 600; }
+.entry-value { flex: 1; min-width: 0; display: flex; align-items: center; gap: var(--kb-space-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.entry-dot { width: 14px; height: 14px; border-radius: 50%; flex: none; }
+.entry-input { flex: 1; min-width: 0; min-height: 48px; border: 0; background: transparent; font-size: 16px; outline: none; padding: 0; color: var(--kb-text); }
+.entry-input::placeholder { color: var(--kb-text-3); }
+.entry-input:focus, .entry-input:focus-visible { outline: none; }
+.entry-check { flex: none; width: 22px; height: 22px; margin-left: auto; }
+.entry-rows .memo-row { align-items: flex-start; }
+.entry-rows .memo-row .entry-label { padding-top: 16px; }
+.entry-rows .memo-input { width: auto; border: 0; border-radius: 0; background: transparent; resize: none; line-height: 1.5; padding: 14px 0; font-family: inherit; }
+/* 選んだもの（チップ）と入力欄を同じ行に並べる。増えたら行の中で折り返す */
+.entry-chips { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px 0; }
+.entry-chip-input { flex: 1 0 6em; min-height: 40px; }
+/* 入力しているあいだだけ行の下に出す候補の帯（色を選ぶ所も同じ面） */
+.entry-suggest { display: flex; flex-direction: column; gap: var(--kb-space-2); padding: var(--kb-space-2) var(--kb-space-4); border-top: 1px solid var(--kb-line); background: var(--kb-surface-2); }
+.entry-suggest .place-kind { background: var(--kb-surface); }
+.entry-field .nagara-time { border-radius: 0; border-top: 1px solid var(--kb-line); padding: var(--kb-space-2) var(--kb-space-4); }
+/* 日付と時刻の行：見出しの幅をほかの行と同じにし、欄の枠は消して行の線で区切る */
+.entry-rows > .date-time-row { grid-template-columns: 58px minmax(0, 1.3fr) minmax(0, 1fr); gap: var(--kb-space-2); min-height: 52px; padding: 0 var(--kb-space-4); border-top: 1px solid var(--kb-line); width: auto; }
+.entry-rows > .date-time-row input, .entry-rows .date-only-row input, .entry-rows .rule-time-row input { border: 0; background: transparent; padding: 6px 0; }
+.entry-rows > .date-time-row:focus-within, .entry-rows > .date-only-row:focus-within, .entry-rows > .rule-time-row:focus-within { background: var(--kb-accent-soft); }
+.entry-rows > .date-time-trailing { padding: 0 var(--kb-space-4) var(--kb-space-2) calc(var(--kb-space-4) + 58px + var(--kb-space-2)); }
+.entry-rows > .date-only-row { display: flex; }
+.entry-rows > .date-only-row .date-field { flex: 1; min-width: 0; }
+.entry-rows > .rule-time-row { display: flex; }
+.entry-rows > .rule-time-row .time-input { flex: 1; min-width: 0; }
+.entry-rows .weekday-chips { gap: 2px; }
+.entry-rows .weekday-chips button { min-width: 32px; min-height: 32px; padding: 0; }
+.entry-rows .event-photo-input { align-items: flex-start; padding-top: var(--kb-space-3); padding-bottom: var(--kb-space-3); }
+.entry-rows .event-photo-input .entry-label { padding-top: 8px; }
+.entry-photo-body { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: var(--kb-space-2); }
+.entry-photo-body .event-photo-grid { align-self: stretch; margin: 0; }
+.entry-rows .segmented { flex: none; }
+.entry-rows .hint { white-space: nowrap; }
+@media (max-width: 359px) {
+  .entry-rows > .date-time-row { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); padding-top: var(--kb-space-2); }
+}

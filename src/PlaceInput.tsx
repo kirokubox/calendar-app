@@ -1,7 +1,8 @@
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { addChipValue, moveItem, recentQuickCandidates } from "./eventLogic";
 import { Icon } from "./Icon";
 import { formatPlace, parsePlace } from "./placeLogic";
+import RowField, { SuggestButton } from "./RowField";
 import { TEXT_MAX } from "./textLimits";
 
 interface Props {
@@ -17,93 +18,78 @@ interface Props {
 }
 
 /**
- * 場所・移動の入力：大分類（家・職場・作業場・飲食店・外出先・移動）を選び、詳しい名前を自由に入れて追加する。
- * 1件は「大分類＞名前」の文字で持つ（大分類だけ・名前だけでもよい）。順番は上下で入れ替えられる。
+ * 場所・移動の行（v2.1.0で入力シートの行の形にした）。押して入力しているあいだ、行の下に場所の種類と候補を出す。
+ * 1件は「種類＞名前」の文字で持つ（種類だけ・名前だけでもよい）。選んだ場所を押すと前後へ動かせる。
  */
 export default function PlaceInput({ values, onChange, suggestions, fixed, listId, priority = [], previous = [], kinds }: Props) {
   const [kind, setKind] = useState<string | null>(null);
   const [text, setText] = useState("");
-  const [open, setOpen] = useState(false);
   const [activeChip, setActiveChip] = useState<string | null>(null);
-  const inputRef = useRef<HTMLInputElement>(null);
 
   const add = (value: string) => {
     if (value.trim() === "") return;
     onChange(addChipValue(values, value));
     setText("");
-    setOpen(false);
     setKind(null);
   };
-  // 候補から「飲食店＞サイゼリヤ」のような大分類つきを選んだときは、そのまま使う
-  const addDraft = () => add(parsePlace(text, kinds).kind ? text : formatPlace(kind, text));
+  // 候補から「飲食店＞サイゼリヤ」のような種類つきを選んだときは、そのまま使う
+  const commit = (raw: string) => add(parsePlace(raw, kinds).kind ? raw : formatPlace(kind, raw));
 
-  /**
-   * よく使う候補を押したとき。大分類つきはそのまま追加。大分類のない昔の名前は、大分類を選んでいればそれを付けて追加し、
-   * 選んでいなければ名前欄に入れる（大分類を選んでから追加できる）
-   */
+  /** 候補を押したとき。種類つきはそのまま追加。種類の無い名前は、種類を選んでいればそれを付けて追加し、選んでいなければ欄に入れる */
   const pickQuick = (s: string) => {
     if (parsePlace(s, kinds).kind) add(s);
     else if (kind) add(formatPlace(kind, s));
-    else {
-      setOpen(true);
-      setText(s);
-      inputRef.current?.focus();
-    }
+    else setText(s);
+  };
+  // 種類だけ選んで名前を入れずに追加したいとき：種類のボタンをもう一度押す
+  const pickKind = (k: string) => {
+    if (kind === k && text.trim() === "") add(k);
+    else setKind(kind === k ? null : k);
   };
 
-  // 候補は「＋」を先頭に、最近使った5つだけ。使ったことが無いときだけ固定の候補（家・職場など）で埋める
-  const quick = recentQuickCandidates(priority, [...suggestions, ...fixed], values);
-  const canAdd = kind !== null || text.trim() !== "";
+  // 種類の名前だけの候補は、すぐ上の種類のボタンと重なるので出さない
+  const quick = recentQuickCandidates(priority, [...suggestions, ...fixed], values).filter((s) => !kinds.includes(s));
+
+  const chips = values.map((v, i) => (
+    <span key={v} className="chip place-chip">
+      <button type="button" className="place-chip-text" aria-expanded={activeChip === v} onClick={() => setActiveChip(activeChip === v ? null : v)}>{v}</button>
+      {activeChip === v && <>
+        <button type="button" className="place-chip-move" disabled={i === 0} onClick={() => onChange(moveItem(values, i, -1))}>前へ</button>
+        <button type="button" className="place-chip-move" disabled={i === values.length - 1} onClick={() => onChange(moveItem(values, i, 1))}>後ろへ</button>
+      </>}
+      <button type="button" className="chip-mini" aria-label={`${v}を外す`} onClick={() => onChange(values.filter((x) => x !== v))}><Icon name="x" size={14} /></button>
+    </span>
+  ));
 
   return (
-    <div className="chip-input place-input">
-      <span className="field-label">場所・移動</span>
-      {values.length > 0 && (
-        <ul className="chip-list">
-          {values.map((v, i) => (
-            <li key={v} className="chip place-chip">
-              <button type="button" className="place-chip-text" aria-expanded={activeChip === v} onClick={() => setActiveChip(activeChip === v ? null : v)}>{v}</button>
-              {activeChip === v && <>
-                <button type="button" className="place-chip-move" disabled={i === 0} onClick={() => onChange(moveItem(values, i, -1))}>前へ</button>
-                <button type="button" className="place-chip-move" disabled={i === values.length - 1} onClick={() => onChange(moveItem(values, i, 1))}>後ろへ</button>
-              </>}
-              <button type="button" className="chip-mini" aria-label={`${v}を外す`} onClick={() => onChange(values.filter((x) => x !== v))}><Icon name="x" size={14} /></button>
-            </li>
-          ))}
-        </ul>
-      )}
-      <div className="place-kinds" role="group" aria-label="場所の種類">
-        {kinds.map((k) => (
-          <button key={k} type="button" className={`place-kind${kind === k ? " selected" : ""}`} aria-pressed={kind === k} onPointerDown={(e) => e.preventDefault()} onClick={() => setKind(kind === k ? null : k)}>
-            {k}
-          </button>
-        ))}
-      </div>
-      <div className="quick-list place-quick-list"><button type="button" className="quick quick-add" aria-label="場所を新しく追加" aria-expanded={open} onClick={() => setOpen((value) => !value)}>＋</button>{previous.length > 0 && <button type="button" className="quick" onClick={() => onChange([...values, ...previous])}>直前と同じ</button>}{quick.map((s) => <button key={s} type="button" className="quick" onPointerDown={(e) => e.preventDefault()} onClick={() => pickQuick(s)}>{s}</button>)}</div>
-      {open && <div className="chip-add">
-        <input
-          maxLength={TEXT_MAX.name}
-          ref={inputRef}
-          type="text"
-          value={text}
-          list={listId}
-          placeholder={kind ? `${kind}の名前（なくてもよい）` : "場所の種類を選んで、店名・駅名など"}
-          aria-label="場所・移動を追加"
-          onChange={(e) => setText(e.target.value)}
-          onBlur={(e) => {
-            // 入れかけの名前は、ほかへ移ったときに追加する。大分類のボタンは入力欄からフォーカスを奪わない（onPointerDown）が、念のため除く
-            if (text.trim() === "" || (e.relatedTarget instanceof HTMLElement && e.relatedTarget.classList.contains("place-kind"))) return;
-            addDraft();
-          }}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" && !e.nativeEvent.isComposing) { e.preventDefault(); addDraft(); }
-          }}
-        />
-        <button type="button" className="secondary-btn small" onClick={addDraft} disabled={!canAdd}>追加</button>
-      </div>}
+    <>
+      <RowField
+        label="場所"
+        chips={chips}
+        text={text}
+        onText={setText}
+        onCommit={commit}
+        placeholder={kind ? `${kind}の名前（なくてもよい）` : values.length > 0 ? "追加" : "店名・駅名など"}
+        ariaLabel="場所・移動を追加"
+        listId={listId}
+        maxLength={TEXT_MAX.name}
+        suggest={<>
+          <div className="place-kinds" role="group" aria-label="場所の種類">
+            {kinds.map((k) => (
+              <button key={k} type="button" className={`place-kind${kind === k ? " selected" : ""}`} aria-pressed={kind === k} onPointerDown={(e) => e.preventDefault()} onMouseDown={(e) => e.preventDefault()} onClick={() => pickKind(k)}>
+                {k}
+              </button>
+            ))}
+          </div>
+          {(previous.length > 0 || quick.length > 0) && <div className="quick-list">
+            {previous.length > 0 && <SuggestButton onPick={() => onChange([...values, ...previous])}>直前と同じ</SuggestButton>}
+            {quick.map((s) => <SuggestButton key={s} onPick={() => pickQuick(s)}>{s}</SuggestButton>)}
+          </div>}
+        </>}
+      />
       <datalist id={listId}>
         {[...suggestions, ...fixed.filter((f) => !suggestions.includes(f))].map((s) => <option key={s} value={s} />)}
       </datalist>
-    </div>
+    </>
   );
 }

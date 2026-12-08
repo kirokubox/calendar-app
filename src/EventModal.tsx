@@ -16,7 +16,8 @@ import { diffSnapshots, planLabel, snapshotOf } from "./planLogic";
 import { canApplyFollowing, validateRule } from "./recurrence";
 import { draftsFromNagara, nagaraLabelSuggestions, validateNagaraDrafts, type NagaraDraft } from "./nagaraLogic";
 import { newId } from "./storage";
-import ChipInput from "./ChipInput";
+import { ChipRow } from "./ChipInput";
+import RowField, { SuggestButton } from "./RowField";
 import PlaceInput from "./PlaceInput";
 import EventPhotos from "./EventPhotos";
 import { preparePhoto } from "./photos";
@@ -103,7 +104,7 @@ export default function EventModal({
   const [photoError, setPhotoError] = useState("");
   const [photoBusy, setPhotoBusy] = useState(false);
   const [subcategory, setSubcategory] = useState((isRule ? rule.subcategory : src?.subcategory) ?? "");
-  const [showSubcategoryInput, setShowSubcategoryInput] = useState(false);
+  const [showColors, setShowColors] = useState(false);
   const initialDrafts = useMemo<NagaraDraft[]>(() => {
     if (isRule) return rule.nagaraLabels.map((label) => ({ key: newId(), id: null, label, start: null, end: null }));
     if (event) return draftsFromNagara(nagara, event.id);
@@ -440,7 +441,7 @@ export default function EventModal({
         type="button"
         className={`color-chip ${selected ? "selected" : ""}`}
         aria-pressed={selected}
-        onClick={() => pickColor(id)}
+        onClick={() => { pickColor(id); setShowColors(false); }}
       >
         <i style={{ background: COLOR_HEX[id ?? "default"] }} />
         {label}
@@ -496,134 +497,150 @@ export default function EventModal({
         )}
         {editing && occurrenceRule && <p className="hint">繰り返し予定「{occurrenceRule.title}」から作った予定です</p>}
         {refPlan && <p className="plan-ref">予定：{planLabel(refPlan)}</p>}
-        <input
-          maxLength={TEXT_MAX.name}
-          className="title-input"
-          type="text"
-          placeholder={isRule ? "タイトル（例：仕事）" : "タイトル"}
-          value={title}
-          autoFocus={!editing && !isRule}
-          list="title-suggestions"
-          onChange={(e) => onTitleChange(e.target.value)}
-          aria-label="タイトル"
-        />
+        {/* v2.1.0：おかね感覚の入力と同じ形。1枚のカードに、同じ大きさの見出しの行を並べる */}
+        <div className="entry-rows">
+        <label className="entry-row">
+          <span className="entry-label">タイトル</span>
+          <input
+            maxLength={TEXT_MAX.name}
+            className="entry-input"
+            type="text"
+            placeholder={isRule ? "例：仕事" : "何をした・する"}
+            value={title}
+            autoFocus={!editing && !isRule}
+            list="title-suggestions"
+            onChange={(e) => onTitleChange(e.target.value)}
+            aria-label="タイトル"
+          />
+        </label>
         <datalist id="title-suggestions">
           {suggestions.map((t) => <option key={t} value={t} />)}
         </datalist>
 
         {isRule ? (
-          <div className="time-block">
-            <div className="rule-time-row">
-              <span className="row-label">時刻</span>
+          <>
+            <div className="entry-row rule-time-row">
+              <span className="entry-label">時刻</span>
               <input className="time-input" type="time" value={startTime} onChange={(e) => onStartTimeChange(e.target.value)} aria-label="開始時刻" />
               <span>〜</span>
               <input className="time-input" type="time" value={endTime} onChange={(e) => onEndTimeChange(e.target.value)} aria-label="終了時刻" />
+              {endTime !== "" && endTime <= startTime && <span className="next-day">翌日</span>}
             </div>
-            {endTime !== "" && endTime <= startTime && <div className="date-time-trailing"><span className="next-day">翌日</span></div>}
-            <div className="time-row">
-              <span className="row-label">曜日</span>
+            <div className="entry-row">
+              <span className="entry-label">曜日</span>
               <div className="weekday-chips" role="group" aria-label="曜日">
                 {WEEKDAY_ORDER.map((d) => (
                   <button key={d} type="button" className={weekdays.includes(d) ? "on" : ""} aria-pressed={weekdays.includes(d)} onClick={() => toggleDay(d)}>{weekdayName(d)}</button>
                 ))}
               </div>
             </div>
-            <div className="date-only-row">
-              <span className="row-label">開始日</span>
+            <div className="entry-row date-only-row">
+              <span className="entry-label">開始日</span>
               <DateField value={ruleStart} onChange={setRuleStart} ariaLabel="開始日" emptyLabel="年/月/日" />
             </div>
-            <div className="date-only-row">
-              <span className="row-label">終了日</span>
-              <DateField value={ruleEnd} onChange={setRuleEnd} ariaLabel="終了日" emptyLabel="年/月/日" />
+            <div className="entry-row date-only-row">
+              <span className="entry-label">終了日</span>
+              <DateField value={ruleEnd} onChange={setRuleEnd} ariaLabel="終了日" emptyLabel="年/月/日（必須）" />
             </div>
-            <p className="hint">必須。この日まで予定を作ります</p>
-            <label className="check-row">
-              <input type="checkbox" checked={excludeHolidays} onChange={(e) => setExcludeHolidays(e.target.checked)} />
-              祝日を除く
+            <label className="entry-row">
+              <span className="entry-label">祝日</span>
+              <span className="entry-value">祝日を除く</span>
+              <input className="entry-check" type="checkbox" checked={excludeHolidays} onChange={(e) => setExcludeHolidays(e.target.checked)} />
             </label>
-          </div>
+          </>
         ) : (
           <>
-            <label className="check-row">
-              <input type="checkbox" checked={allDay} onChange={(e) => onToggleAllDay(e.target.checked)} />
-              終日
+            <label className="entry-row">
+              <span className="entry-label">終日</span>
+              <span className="entry-value" />
+              <input className="entry-check" type="checkbox" checked={allDay} onChange={(e) => onToggleAllDay(e.target.checked)} aria-label="終日" />
             </label>
-
             {allDay ? (
-              <div className="time-block">
-                <div className="date-only-row">
-                  <span className="row-label">開始日</span>
+              <>
+                <div className="entry-row date-only-row">
+                  <span className="entry-label">開始日</span>
                   <DateField value={startDate} onChange={onStartDateChange} ariaLabel="開始日" />
                 </div>
-                <div className="date-only-row">
-                  <span className="row-label">終了日</span>
+                <div className="entry-row date-only-row">
+                  <span className="entry-label">終了日</span>
                   <DateField value={lastDate} onChange={(date) => date && setLastDate(date)} ariaLabel="終了日" />
                 </div>
-              </div>
+              </>
             ) : (
-              <div className="time-block">
+              <>
                 <DateTimeRow label="開始" date={startDate} time={startTime} onDate={onStartDateChange} onTime={onStartTimeChange} ariaLabelDate="開始日" ariaLabelTime="開始時刻" trailing={holiday && <span className="holiday-tag">{holiday}</span>} />
-                <DateTimeRow label="終了" date={endDate} time={endTime} onDate={onEndDateChange} onTime={onEndTimeChange} ariaLabelDate="終了日" ariaLabelTime="終了時刻" trailing={isNextDay(startDate, endDate) && <span className="next-day">翌日</span>} />
-                {!isNextDay(startDate, endDate) && endDate !== startDate && (
-                  <p className="hint">終了は {formatShortDate(endDate)} です</p>
-                )}
-              </div>
+                <DateTimeRow label="終了" date={endDate} time={endTime} onDate={onEndDateChange} onTime={onEndTimeChange} ariaLabelDate="終了日" ariaLabelTime="終了時刻" trailing={isNextDay(startDate, endDate) ? <span className="next-day">翌日</span> : !isNextDay(startDate, endDate) && endDate !== startDate ? <span className="hint">{formatShortDate(endDate)}</span> : null} />
+              </>
             )}
           </>
         )}
 
-        <div className="color-section">
-          <span className="row-label">色</span>
-          <div className="color-chips">
-            {chip(null, defaultLabel)}
-            {namedIds.map((id) => chip(id, labelOf(id)))}
+        <button type="button" className="entry-row" aria-expanded={showColors} onClick={() => setShowColors((v) => !v)}>
+          <span className="entry-label">色</span>
+          <span className="entry-value"><i className="entry-dot" style={{ background: COLOR_HEX[colorId ?? "default"] }} />{colorId === null ? defaultLabel : labelOf(colorId) || colorDisplayName(colorId)}</span>
+          <Icon name={showColors ? "chevron-up" : "chevron-down"} size={18} />
+        </button>
+        {showColors && (
+          <div className="entry-suggest color-section">
+            <div className="color-chips">
+              {chip(null, defaultLabel)}
+              {namedIds.map((id) => chip(id, labelOf(id)))}
+            </div>
+            {unnamedIds.length > 0 && (
+              <>
+                <button type="button" className="link-btn" onClick={() => setShowOtherColors((v) => !v)} aria-expanded={showOtherColors}>
+                  {showOtherColors ? "他の色を閉じる" : "他の色"}
+                </button>
+                {showOtherColors && <div className="color-chips">{unnamedIds.map((id) => chip(id, colorDisplayName(id)))}</div>}
+              </>
+            )}
           </div>
-          {unnamedIds.length > 0 && (
-            <>
-              <button type="button" className="link-btn" onClick={() => setShowOtherColors((v) => !v)} aria-expanded={showOtherColors}>
-                {showOtherColors ? "他の色を閉じる" : "他の色"}
-              </button>
-              {showOtherColors && <div className="color-chips">{unnamedIds.map((id) => chip(id, colorDisplayName(id)))}</div>}
-            </>
-          )}
+        )}
+
+        {showSubcategory && <>
+          <RowField
+            label="細分類"
+            text={subcategory}
+            onText={setSubcategory}
+            placeholder="例：ランニング"
+            ariaLabel="細分類"
+            listId="subcategory-suggestions"
+            maxLength={TEXT_MAX.short}
+            suggest={colorSubcategories.length > 0 && <div className="quick-list">{colorSubcategories.map((name) => <SuggestButton key={name} selected={name === subcategory.trim()} onPick={() => setSubcategory(name === subcategory.trim() ? "" : name)}>{name}</SuggestButton>)}</div>}
+          />
+          <datalist id="subcategory-suggestions">{subcategoryList.map((name) => <option key={name} value={name} />)}</datalist>
+        </>}
+
+        {showPeople && <ChipRow label="人" values={people} onChange={setPeople} suggestions={peopleList} priority={colorPeople} placeholder="一緒にいた人" listId="people-suggestions" />}
+        {showPlaces && <PlaceInput values={places} onChange={setPlaces} suggestions={placeList} priority={colorPlaces} previous={isRule ? [] : previousActualPlaces(events, start, places)} fixed={FIXED_PLACES.filter((p) => parsePlace(p, placeKinds).kind !== null)} kinds={placeKinds} listId="place-suggestions" />}
+        {showNagara && <NagaraChips
+              drafts={drafts}
+              onChange={setDrafts}
+              suggestions={nagaraList}
+              priority={colorNagara}
+              fixed={FIXED_NAGARA}
+              allowTime={!isRule}
+              eventStart={allDay || isRule ? joinLocal(startDate, "09:00") : start}
+              eventEnd={allDay || isRule ? joinLocal(startDate, "10:00") : end}
+            />}
+        <label className="entry-row memo-row">
+          <span className="entry-label">メモ</span>
+          <AutoGrowTextarea
+            id="memo-input"
+            className="entry-input memo-input"
+            rows={1}
+            maxHeight="45dvh"
+            value={memo}
+            placeholder="補足（例：4時半に一度起きた）"
+            onChange={(e) => setMemo(e.target.value)}
+          />
+        </label>
         </div>
 
-        {showSubcategory && <div className="chip-input subcategory-input"><span className="field-label">細分類</span>{subcategory.trim() && <ul className="chip-list"><li className="chip"><span className="chip-text">{subcategory}</span><button type="button" className="chip-mini" aria-label="細分類を外す" onClick={() => setSubcategory("")}><Icon name="x" size={14} /></button></li></ul>}<div className="quick-list"><button type="button" className="quick quick-add" aria-label="細分類を新しく追加" aria-expanded={showSubcategoryInput} onClick={() => setShowSubcategoryInput((value) => !value)}>＋</button>{colorSubcategories.map((name) => <button key={name} type="button" className={`quick${name === subcategory.trim() ? " selected" : ""}`} aria-pressed={name === subcategory.trim()} onClick={() => setSubcategory(name === subcategory.trim() ? "" : name)}>{name}</button>)}</div>{showSubcategoryInput && <div className="chip-add"><input maxLength={TEXT_MAX.short} type="text" list="subcategory-suggestions" value={subcategory} placeholder="細分類の名前" aria-label="細分類を入力" onChange={(e) => setSubcategory(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.nativeEvent.isComposing) { e.preventDefault(); setShowSubcategoryInput(false); } }} /><button type="button" className="secondary-btn small" onClick={() => setShowSubcategoryInput(false)}>追加</button></div>}<datalist id="subcategory-suggestions">{subcategoryList.map((name) => <option key={name} value={name} />)}</datalist></div>}
-
-        {/* v1.16.0：「詳細」の折りたたみをやめ、オンの項目はタイトル・時刻と同じ並びに最初から出す */}
-        <div className="detail">
-            {showPeople && <ChipInput label="人" values={people} onChange={setPeople} suggestions={peopleList} priority={colorPeople} placeholder="例：友人" listId="people-suggestions" />}
-            {showPlaces && <PlaceInput values={places} onChange={setPlaces} suggestions={placeList} priority={colorPlaces} previous={isRule ? [] : previousActualPlaces(events, start, places)} fixed={FIXED_PLACES.filter((p) => parsePlace(p, placeKinds).kind !== null)} kinds={placeKinds} listId="place-suggestions" />}
-            {showNagara && <NagaraChips
-                  drafts={drafts}
-                  onChange={setDrafts}
-                  suggestions={nagaraList}
-                  priority={colorNagara}
-                  fixed={FIXED_NAGARA}
-                  allowTime={!isRule}
-                  eventStart={allDay || isRule ? joinLocal(startDate, "09:00") : start}
-                  eventEnd={allDay || isRule ? joinLocal(startDate, "10:00") : end}
-                />}
-            <label className="field-label" htmlFor="memo-input">メモ</label>
-            <AutoGrowTextarea
-              id="memo-input"
-              className="memo-input"
-              rows={3}
-              maxHeight="45dvh"
-              value={memo}
-              placeholder="この出来事に直接ひもづく補足（例：4時半に一度起きた）"
-              onChange={(e) => setMemo(e.target.value)}
-            />
-            {!isRule && kind !== "plan" && <div className="event-photo-input">
-              <span className="field-label">写真（最大10枚）</span>
-              <EventPhotos ids={photoIds} drafts={photoDrafts} onRemove={(id) => { setPhotoIds((prev) => prev.filter((x) => x !== id)); setPhotoDrafts((prev) => prev.filter((p) => p.id !== id)); }} />
-              {photoIds.length < 10 && <label className="secondary-btn file-btn">写真を追加<input type="file" accept="image/*" multiple disabled={photoBusy} onChange={(e) => { void addPhotos(e.target.files); e.target.value = ""; }} /></label>}
-              {photoBusy && <p className="hint">写真を準備しています…</p>}
-              {photoError && <p className="notice error" role="alert">{photoError}</p>}
-            </div>}
-            {!isRule && !settings.planOnly && (
-              <>
-                <span className="field-label">種別</span>
+        {!isRule && ((kind !== "plan") || !settings.planOnly) && <div className="entry-rows">
+            {!settings.planOnly && (
+              <div className="entry-row">
+                <span className="entry-label">種別</span>
                 <div className="segmented">
                   {(["plan", "actual"] as EventKind[]).concat(kind === "unknown" ? ["unknown" as EventKind] : []).map((k) => (
                     <button key={k} type="button" className={kind === k ? "on" : ""} aria-pressed={kind === k} onClick={() => setKindChoice(k)}>
@@ -631,13 +648,22 @@ export default function EventModal({
                     </button>
                   ))}
                 </div>
-                {autoJudged && <p className="hint">時刻から自動判定しています</p>}
-              </>
+                {autoJudged && <span className="hint">時刻から自動</span>}
+              </div>
             )}
-            {!allItemsOn && onOpenRecordItems && (
-              <button type="button" className="link-btn record-items-link" onClick={openRecordItems}>ほかの項目も記録する（記録する項目）</button>
-            )}
-        </div>
+            {kind !== "plan" && <div className="entry-row event-photo-input">
+              <span className="entry-label">写真</span>
+              <div className="entry-photo-body">
+                <EventPhotos ids={photoIds} drafts={photoDrafts} onRemove={(id) => { setPhotoIds((prev) => prev.filter((x) => x !== id)); setPhotoDrafts((prev) => prev.filter((p) => p.id !== id)); }} />
+                {photoIds.length < 10 && <label className="secondary-btn small file-btn">写真を追加（最大10枚）<input type="file" accept="image/*" multiple disabled={photoBusy} onChange={(e) => { void addPhotos(e.target.files); e.target.value = ""; }} /></label>}
+                {photoBusy && <p className="hint">写真を準備しています…</p>}
+                {photoError && <p className="notice error" role="alert">{photoError}</p>}
+              </div>
+            </div>}
+        </div>}
+        {!allItemsOn && onOpenRecordItems && (
+          <button type="button" className="link-btn record-items-link" onClick={openRecordItems}>ほかの項目も記録する（記録する項目）</button>
+        )}
 
         {isPlan && currentSnapshot && (
           <div className="revisions">

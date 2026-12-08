@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { addChipValue, moveItem, recentQuickCandidates } from "./eventLogic";
 import { Icon } from "./Icon";
+import RowField, { SuggestButton } from "./RowField";
 import { TEXT_MAX } from "./textLimits";
 
 interface Props {
@@ -70,5 +71,39 @@ export default function ChipInput({ label, values, onChange, suggestions, placeh
         {suggestions.map((s) => <option key={s} value={s} />)}
       </datalist>
     </div>
+  );
+}
+
+/** 入力シートの行の形のチップ欄（v2.1.0。人）。押して入力しているあいだ、行の下に最近の候補を出す */
+export function ChipRow({ label, values, onChange, suggestions, listId, priority = [], placeholder }: { label: string; values: string[]; onChange: (values: string[]) => void; suggestions: string[]; listId: string; priority?: string[]; placeholder: string }) {
+  const [text, setText] = useState("");
+  const add = (value: string) => {
+    onChange(addChipValue(values, value));
+    setText("");
+  };
+  const quick = recentQuickCandidates(priority, suggestions, values);
+  return (
+    <>
+      <RowField
+        label={label}
+        chips={values.map((v) => (
+          <span key={v} className="chip">
+            <span className="chip-text">{v}</span>
+            <button type="button" className="chip-mini" aria-label={`${v}を外す`} onClick={() => onChange(values.filter((x) => x !== v))}><Icon name="x" size={14} /></button>
+          </span>
+        ))}
+        text={text}
+        onText={setText}
+        onCommit={add}
+        placeholder={values.length > 0 ? "追加" : placeholder}
+        ariaLabel={`${label}を追加`}
+        listId={listId}
+        maxLength={TEXT_MAX.name}
+        suggest={quick.length > 0 && <div className="quick-list">{quick.map((s) => <SuggestButton key={s} onPick={() => add(s)}>{s}</SuggestButton>)}</div>}
+      />
+      <datalist id={listId}>
+        {suggestions.map((s) => <option key={s} value={s} />)}
+      </datalist>
+    </>
   );
 }
