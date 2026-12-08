@@ -253,6 +253,7 @@ export function validateBackup(value: unknown): ValidationResult {
         ...(migrated.markerReviewHidden !== undefined ? { markerReviewHidden: migrated.markerReviewHidden } : {}),
         ...(migrated.markerPairs !== undefined ? { markerPairs: migrated.markerPairs } : {}),
         ...workSettingsOf(value.settings),
+        ...(migrated.recordItems !== undefined ? { recordItems: migrated.recordItems } : {}),
       },
     },
   };
@@ -307,5 +308,6 @@ export function settingsForRestore(backup: BackupFile, sourceVersion: 1 | 2, cur
     markerHidden: current.markerHidden,
     markerReviewHidden: current.markerReviewHidden,
     markerPairs: current.markerPairs,
+    recordItems: current.recordItems,
   };
 }

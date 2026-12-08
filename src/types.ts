@@ -191,6 +191,17 @@ export interface Settings {
   leaveSubcategories?: string[];
   /** 通勤として扱う細分類。無ければ「通勤」（v1.3.0） */
   commuteSubcategories?: string[];
+  /** 記録する項目（v1.16.0）。無い＝まだ決めていない。起動時に今あるデータから決まる（deriveRecordItems） */
+  recordItems?: RecordItems;
+}
+
+/** 記録する項目のオン・オフ。オフの項目は入力欄と振り返りの節を出さない（記録は消さない） */
+export interface RecordItems {
+  subcategory: boolean;
+  people: boolean;
+  places: boolean;
+  nagara: boolean;
+  markers: boolean;
 }
 
 /** 場所の大分類。場所欄の1件は「大分類＞詳しい名前」か「大分類」だけの文字で持つ（v0.7.0〜） */

@@ -19,9 +19,12 @@ import WorkdaySettings from "./WorkdaySettings";
 import { workWeekdaysOf } from "./workdayLogic";
 import type { ActiveSleep, BackupFile, CalendarEvent, Marker, Nagara, ParentCategory, PlanRevision, RecurrenceRule, Settings, StartView, StoredPhoto } from "./types";
 import { TEXT_MAX } from "./textLimits";
+import { RECORD_ITEMS, recordItemsOf, recordItemsSummary, savedRecordItems, type RecordItemKey } from "./recordItems";
 
 interface Props {
   settings: Settings;
+  /** 開いたときに最初に出す画面（入力シートの「記録する項目」から来たときは items。v1.16.0） */
+  initialScreen?: "home" | "items";
   events: CalendarEvent[];
   nagara: Nagara[];
   revisions: PlanRevision[];
@@ -60,9 +63,9 @@ function displayDateTime(iso: string): string {
 // .ics の読み取り（ical.js）は大きいので、取り込みの画面を開いたときだけ読む（v1.8.0）
 const IcsImportSettings = lazy(() => import("./IcsImportSettings"));
 
-type SettingScreen = "home" | "start" | "week" | "plan" | "labels" | "parents" | "bedtime" | "work" | "last" | "markers" | "recurrence" | "ai" | "ics" | "icsImport" | "google" | "backup" | "about";
+type SettingScreen = "home" | "items" | "start" | "week" | "plan" | "labels" | "parents" | "bedtime" | "work" | "last" | "markers" | "recurrence" | "ai" | "ics" | "icsImport" | "google" | "backup" | "about";
 const SCREEN_TITLE: Record<SettingScreen, string> = {
-  home: "設定", start: "起動時の表示", week: "週の始まり", plan: "予定だけモード",
+  home: "設定", items: "記録する項目", start: "起動時の表示", week: "週の始まり", plan: "予定だけモード",
   labels: "カテゴリ（色ごとの名前）", parents: "大分類の割り当て", bedtime: "就寝予定の時刻", work: "仕事と休み",
   last: "前回からの日数", markers: "マーカー", recurrence: "繰り返し", ai: "AI用の書き出し", ics: "ほかのカレンダーへ書き出し",
   icsImport: "ほかのカレンダーから取り込み", google: "従来形式の取り込み", backup: "バックアップ", about: "このアプリについて",
@@ -93,6 +96,16 @@ function SwitchRow({ label, checked, disabled, onChange }: { label: string; chec
   );
 }
 
+/** 記録する項目の1行：名前・説明・スイッチ（v1.16.0） */
+function ItemSwitchRow({ label, hint, checked, disabled, onChange }: { label: string; hint: string; checked: boolean; disabled?: boolean; onChange: (v: boolean) => void }) {
+  return (
+    <label className="setting-row switch-row item-switch-row">
+      <span className="item-switch-text"><span className="setting-row-name">{label}</span><span className="item-switch-hint">{hint}</span></span>
+      <input type="checkbox" role="switch" className="switch" checked={checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)} />
+    </label>
+  );
+}
+
 /** 選ぶものの一覧（押すとすぐ反映。選んでいるものに印。v1.2.0。前はブラウザ標準の選択欄） */
 function ChoiceList<T extends string | number>({ options, value, disabled, onPick }: { options: Array<{ value: T; label: string }>; value: T; disabled?: boolean; onPick: (v: T) => void }) {
   return (
@@ -108,7 +121,7 @@ function ChoiceList<T extends string | number>({ options, value, disabled, onPic
 }
 
 export default function SettingsView({
-  settings, events, nagara, revisions, recurrences, markers, activeSleep, ruleMessage, onBack, onSaveSettings, onRenameMarker, onAddRule, onEditRule, onToggleRule, onDeleteRecurrence, onRestore, onImportGoogle,
+  settings, initialScreen = "home", events, nagara, revisions, recurrences, markers, activeSleep, ruleMessage, onBack, onSaveSettings, onRenameMarker, onAddRule, onEditRule, onToggleRule, onDeleteRecurrence, onRestore, onImportGoogle,
 }: Props) {
   const [labels, setLabels] = useState<Record<string, string>>({ ...settings.colorLabels });
   const [labelMessage, setLabelMessage] = useState("");
@@ -128,7 +141,16 @@ export default function SettingsView({
   const [persisted, setPersisted] = useState<boolean | null | undefined>(undefined);
   /** 復元のたびに増やし、「前回の一覧」の編集中の内容を読み直す */
   const [restoreCount, setRestoreCount] = useState(0);
-  const [screen, setScreen] = useState<SettingScreen>("home");
+  const [screen, setScreen] = useState<SettingScreen>(initialScreen);
+  const [itemsMessage, setItemsMessage] = useState("");
+  const items = recordItemsOf(settings);
+  const toggleItem = (key: RecordItemKey, on: boolean) => {
+    setBusy(true);
+    void onSaveSettings({ ...settings, recordItems: { ...savedRecordItems(settings), [key]: on } })
+      .then(() => setItemsMessage(""))
+      .catch((err) => setItemsMessage(err instanceof Error ? err.message : "保存できませんでした"))
+      .finally(() => setBusy(false));
+  };
   useEffect(() => {
     if (screen !== "backup") return;
     let alive = true;
@@ -289,7 +311,7 @@ export default function SettingsView({
     <div className="settings">
       <header className="topbar">
         <div className="topbar-row">
-          <button type="button" className="icon-btn" aria-label="戻る" onClick={screen === "home" ? onBack : () => setScreen("home")}><Icon name="chevron-left" size={24} /></button>
+          <button type="button" className="icon-btn" aria-label="戻る" onClick={screen === "home" || (initialScreen !== "home" && screen === initialScreen) ? onBack : () => setScreen("home")}><Icon name="chevron-left" size={24} /></button>
           <h1 className="settings-title">{SCREEN_TITLE[screen]}</h1>
         </div>
       </header>
@@ -307,12 +329,13 @@ export default function SettingsView({
             {planOnlyMessage && <p className="settings-foot" role="alert">{planOnlyMessage}</p>}
           </section>
           <section className="settings-menu"><h2>記録</h2>
+            <SettingRow label="記録する項目" value={recordItemsSummary(items)} onClick={() => setScreen("items")} />
             <SettingRow label="カテゴリ（色ごとの名前）" onClick={() => setScreen("labels")} />
             <SettingRow label="大分類の割り当て" onClick={() => setScreen("parents")} />
             <SettingRow label="就寝予定の時刻" value={`仕事前 ${settings.weekdayBedtime ?? "未設定"}・休日前 ${settings.holidayBedtime ?? "未設定"}`} onClick={() => setScreen("bedtime")} />
             <SettingRow label="仕事と休み" value={workSummary(settings)} onClick={() => setScreen("work")} />
             <SettingRow label="前回からの日数の項目" onClick={() => setScreen("last")} />
-            {!settings.planOnly && <SettingRow label="マーカー" onClick={() => setScreen("markers")} />}
+            {items.markers && <SettingRow label="マーカー" onClick={() => setScreen("markers")} />}
             <SettingRow label="繰り返し" onClick={() => setScreen("recurrence")} />
           </section>
           <section className="settings-menu"><h2>データ</h2>
@@ -370,6 +393,17 @@ export default function SettingsView({
             <button type="button" className="primary-btn" onClick={saveParents} disabled={busy}>大分類を保存</button>
             {parentMessage && <span className="hint">{parentMessage}</span>}
           </div>
+        </section>}
+
+        {screen === "items" && <section>
+          <p className="hint">タイトル・時刻・カテゴリ・メモはいつも記録します。オンにした項目は入力シートに並び、振り返りにも節が出ます。オフにしても、これまでの記録は消えません。</p>
+          <div className="settings-menu">
+            {RECORD_ITEMS.map(({ key, label, hint }) => {
+              const planOnlyOff = settings.planOnly === true && (key === "subcategory" || key === "nagara" || key === "markers");
+              return <ItemSwitchRow key={key} label={label} hint={planOnlyOff ? "予定だけモードでは使いません" : hint} checked={items[key]} disabled={busy || planOnlyOff} onChange={(on) => toggleItem(key, on)} />;
+            })}
+          </div>
+          {itemsMessage && <p className="settings-foot" role="alert">{itemsMessage}</p>}
         </section>}
 
         {screen === "week" && <section>

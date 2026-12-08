@@ -1,3 +1,4 @@
+import { savedRecordItems } from "./recordItems.js";
 import type { Settings } from "./types.js";
 
 export const REVIEW_SECTIONS = [
@@ -26,8 +27,16 @@ export function moveReviewSection(order: readonly string[], from: string, to: st
 
 const PLAN_ONLY_VISIBLE = new Set(["trend", "place", "people"]);
 
+/** 記録する項目をオフにした項目の節は出さない（v1.16.0） */
+const SECTION_ITEM = { nagara: "nagara", place: "places", travel: "markers", people: "people" } as const;
+
 export function availableReviewSections(settings: Settings) {
-  return settings.planOnly ? REVIEW_SECTIONS.filter(([key]) => key !== "travel" && key !== "unconfirmed") : REVIEW_SECTIONS;
+  const items = savedRecordItems(settings);
+  const sections = settings.planOnly ? REVIEW_SECTIONS.filter(([key]) => key !== "travel" && key !== "unconfirmed") : REVIEW_SECTIONS;
+  return sections.filter(([key]) => {
+    const item = SECTION_ITEM[key as keyof typeof SECTION_ITEM];
+    return item === undefined || items[item];
+  });
 }
 
 export function hiddenReviewSections(settings: Settings): string[] {

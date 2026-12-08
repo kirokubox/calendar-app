@@ -6,6 +6,9 @@ interface Props {
   markerCandidates: string[];
   /** ながらを始める候補（すでに継続中のラベルは除いてある） */
   sessionCandidates: string[];
+  /** 記録する項目でマーカー・ながらをオフにしたら、その欄を出さない（v1.16.0） */
+  showMarkers?: boolean;
+  showSessions?: boolean;
   sleep: ActiveSleep | null;
   onMarker: (label: string) => void;
   onStartSession: (label: string) => void;
@@ -18,7 +21,7 @@ interface Props {
  * 「いま」を1〜2タップで残す小さなパネル。入力シートは開かず、押した時点の時刻でそのまま保存する。
  * マーカー（時刻だけ）・ながらの開始（継続中のセッション）・就寝と起床。
  */
-export default function QuickPanel({ markerCandidates, sessionCandidates, sleep, onMarker, onStartSession, onSleep, onWake, onClose }: Props) {
+export default function QuickPanel({ markerCandidates, sessionCandidates, showMarkers = true, showSessions = true, sleep, onMarker, onStartSession, onSleep, onWake, onClose }: Props) {
   const [markerText, setMarkerText] = useState("");
   const [sessionText, setSessionText] = useState("");
 
@@ -31,6 +34,7 @@ export default function QuickPanel({ markerCandidates, sessionCandidates, sleep,
           <button type="button" className="text-btn small" onClick={onClose}>閉じる</button>
         </div>
 
+        {showMarkers && <>
         <span className="field-label">マーカー（時刻だけ）</span>
         {markerCandidates.length === 0 && <p className="hint">名前を入れて記録すると、次から候補に出ます</p>}
         <div className="quick-list">
@@ -42,7 +46,9 @@ export default function QuickPanel({ markerCandidates, sessionCandidates, sleep,
           <input maxLength={TEXT_MAX.short} type="text" value={markerText} placeholder="自由入力（例：開場）" aria-label="マーカーの自由入力" onChange={(e) => setMarkerText(e.target.value)} />
           <button type="submit" className="secondary-btn small" disabled={markerText.trim() === ""}>記録</button>
         </form>
+        </>}
 
+        {showSessions && <>
         <span className="field-label">ながらを始める（終わったら上の帯で「今で終了」）</span>
         <div className="quick-list">
           {sessionCandidates.map((label) => (
@@ -53,6 +59,7 @@ export default function QuickPanel({ markerCandidates, sessionCandidates, sleep,
           <input maxLength={TEXT_MAX.short} type="text" value={sessionText} placeholder="自由入力（例：ラジオ）" aria-label="ながらの自由入力" onChange={(e) => setSessionText(e.target.value)} />
           <button type="submit" className="secondary-btn small" disabled={sessionText.trim() === ""}>開始</button>
         </form>
+        </>}
 
         <span className="field-label">睡眠</span>
         <div className="quick-list">

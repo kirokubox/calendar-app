@@ -1,5 +1,6 @@
 // schemaVersion 1 → 2 の移行。IndexedDBの読み込み・バックアップの復元の両方で使う純粋ロジック。
 import { cleanNames, cleanWeekdays } from "./workdayLogic.js";
+import { isRecordItems } from "./recordItems.js";
 import { COLOR_KEYS, PARENT_CATEGORIES, defaultCategoryParents, defaultSettings } from "./constants.js";
 import type { CalendarEvent, LastItem, MarkerPair, ParentCategory, Settings } from "./types.js";
 
@@ -110,6 +111,7 @@ export function migrateSettings(raw: unknown): Settings {
     ...(isStringArray(raw.markerReviewHidden) ? { markerReviewHidden: raw.markerReviewHidden } : {}),
     ...(isMarkerPairList(raw.markerPairs) ? { markerPairs: raw.markerPairs.map((p) => ({ id: p.id, start: p.start, end: p.end, name: p.name })) } : {}),
     ...workSettingsOf(raw),
+    ...(isRecordItems(raw.recordItems) ? { recordItems: { ...raw.recordItems } } : {}),
   };
 }
 

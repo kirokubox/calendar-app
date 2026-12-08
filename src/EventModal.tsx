@@ -25,6 +25,7 @@ import SessionForm from "./SessionForm";
 import { useBackdropClose } from "./useBackdropClose";
 import type { CalendarEvent, ColorId, EventKind, Nagara, PlanRevision, RecurrenceRule, Settings, StoredPhoto } from "./types";
 import { TEXT_MAX } from "./textLimits";
+import { recordItemsOf } from "./recordItems";
 
 export type ModalTab = "event" | "session";
 /** 繰り返しから作った予定を編集したときの反映範囲 */
@@ -68,42 +69,28 @@ interface Props {
   onRecordActual: (plan: CalendarEvent) => void;
   onSaveSession: (n: Nagara) => Promise<void>;
   onDeleteSession: (id: string) => Promise<void>;
+  /** 入力シートの下の「記録する項目」から設定を開く（v1.16.0） */
+  onOpenRecordItems?: () => void;
   onClose: () => void;
 }
 
 const KIND_LABEL: Record<EventKind, string> = { plan: "予定", actual: "実績", unknown: "不明" };
 /** 曜日を月〜日の順で並べる（0=日は最後） */
 const WEEKDAY_ORDER = [1, 2, 3, 4, 5, 6, 0];
-const DETAIL_PREF_KEY = "calendar-app:detail-open";
-
-function readDetailPref(): boolean {
-  try {
-    return window.localStorage.getItem(DETAIL_PREF_KEY) === "1";
-  } catch {
-    return false;
-  }
-}
-
-function writeDetailPref(open: boolean): void {
-  try {
-    window.localStorage.setItem(DETAIL_PREF_KEY, open ? "1" : "0");
-  } catch {
-    // 保存できない環境では覚えない
-  }
-}
-
 function sortedLabels(drafts: NagaraDraft[]): string {
   return JSON.stringify(drafts.map((d) => `${d.label.trim()}|${d.start ?? ""}|${d.end ?? ""}`).sort());
 }
 
 export default function EventModal({
   mode, event, session, range, initialTab, sessionOngoing, keepEnd = false, template, revisions, linkedActualCount, planOfActual, rule, occurrenceRule, events, nagara, settings, now,
-  onSave, onSaveRule, onDeleteRule, onDelete, onAsPlanned, onCancelPlan, onUncancelPlan, onRecordActual, onSaveSession, onDeleteSession, onClose,
+  onSave, onSaveRule, onDeleteRule, onDelete, onAsPlanned, onCancelPlan, onUncancelPlan, onRecordActual, onSaveSession, onDeleteSession, onOpenRecordItems, onClose,
 }: Props) {
   const isRule = mode === "rule" && rule != null;
   const ruleEditing = isRule && (rule.title !== "" || rule.generatedDates.length > 0);
   const editing = mode === "edit" && event !== null;
-  const [tab, setTab] = useState<ModalTab>(mode === "session" ? "session" : initialTab);
+  // 記録する項目（v1.16.0）。オフでも、その記録にもう入っている項目は出す（見えないまま残らないように）
+  const items = recordItemsOf(settings);
+  const [tab, setTab] = useState<ModalTab>(mode === "session" ? "session" : items.nagara ? initialTab : "event");
   // 編集なら元のイベント、「実績を入力」なら元の予定の内容を初期値にする
   const src = event ?? template;
   const [people, setPeople] = useState<string[]>(isRule ? rule.people : src?.people ?? []);
@@ -151,8 +138,11 @@ export default function EventModal({
   const [showCancel, setShowCancel] = useState(false);
   const [cancelReason, setCancelReason] = useState("");
   const [showRevisions, setShowRevisions] = useState(false);
-  const hasDetail = people.length > 0 || places.length > 0 || memo !== "" || subcategory !== "" || drafts.length > 0 || photoIds.length > 0;
-  const [showDetail, setShowDetail] = useState(() => isRule || hasDetail || readDetailPref());
+  const showSubcategory = items.subcategory || subcategory !== "";
+  const showPeople = items.people || people.length > 0;
+  const showPlaces = items.places || places.length > 0;
+  const showNagara = (items.nagara || drafts.length > 0) && !settings.planOnly;
+  const allItemsOn = items.subcategory && items.people && items.places && items.nagara && items.markers;
   const [showOtherColors, setShowOtherColors] = useState(() => {
     const c = isRule ? rule.colorId : event?.colorId;
     return c != null && !(settings.colorLabels[c] ?? "").trim();
@@ -165,11 +155,21 @@ export default function EventModal({
   // 文字を打ったかは ref で持つ（state にすると、最初の1文字の input の途中で描き直しが起き、打った文字が消えていた）
   const typedDirty = useRef(false);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
+  // 破棄の確認のあとに続けること（閉じる／記録する項目の設定を開く）
+  const afterDiscard = useRef<() => void>(onClose);
 
   const requestPassiveClose = useCallback(() => {
+    afterDiscard.current = onClose;
     if (typedDirty.current || sessionDirty) { setConfirmDiscard(true); return; }
     onClose();
   }, [onClose, sessionDirty]);
+
+  const openRecordItems = () => {
+    if (!onOpenRecordItems) return;
+    afterDiscard.current = onOpenRecordItems;
+    if (typedDirty.current || sessionDirty) { setConfirmDiscard(true); return; }
+    onOpenRecordItems();
+  };
 
   const suggestions = useMemo(() => titleSuggestions(events), [events]);
   const peopleList = useMemo(() => peopleSuggestions(events), [events]);
@@ -272,12 +272,6 @@ export default function EventModal({
   const pickColor = (c: ColorId) => {
     setColorId(c);
     setColorTouched(true);
-  };
-
-  const toggleDetail = () => {
-    const next = !showDetail;
-    setShowDetail(next);
-    writeDetailPref(next);
   };
 
   const toggleDay = (d: number) => setWeekdays((prev) => (prev.includes(d) ? prev.filter((x) => x !== d) : [...prev, d]));
@@ -467,7 +461,7 @@ export default function EventModal({
           </div>
         </div>
 
-        {mode === "new" && !settings.planOnly && (
+        {mode === "new" && !settings.planOnly && items.nagara && (
           <div className="segmented tabs" role="tablist" aria-label="入力の種類">
             <button type="button" role="tab" aria-selected={tab === "event"} className={tab === "event" ? "on" : ""} onClick={() => setTab("event")}>予定・実績</button>
             <button type="button" role="tab" aria-selected={tab === "session"} className={tab === "session" ? "on" : ""} onClick={() => setTab("session")}>ながら</button>
@@ -592,16 +586,13 @@ export default function EventModal({
           )}
         </div>
 
-        {!settings.planOnly && <div className="chip-input subcategory-input"><span className="field-label">細分類</span>{subcategory.trim() && <ul className="chip-list"><li className="chip"><span className="chip-text">{subcategory}</span><button type="button" className="chip-mini" aria-label="細分類を外す" onClick={() => setSubcategory("")}><Icon name="x" size={14} /></button></li></ul>}<div className="quick-list"><button type="button" className="quick quick-add" aria-label="細分類を新しく追加" aria-expanded={showSubcategoryInput} onClick={() => setShowSubcategoryInput((value) => !value)}>＋</button>{colorSubcategories.map((name) => <button key={name} type="button" className={`quick${name === subcategory.trim() ? " selected" : ""}`} aria-pressed={name === subcategory.trim()} onClick={() => setSubcategory(name === subcategory.trim() ? "" : name)}>{name}</button>)}</div>{showSubcategoryInput && <div className="chip-add"><input maxLength={TEXT_MAX.short} type="text" list="subcategory-suggestions" value={subcategory} placeholder="細分類の名前" aria-label="細分類を入力" onChange={(e) => setSubcategory(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.nativeEvent.isComposing) { e.preventDefault(); setShowSubcategoryInput(false); } }} /><button type="button" className="secondary-btn small" onClick={() => setShowSubcategoryInput(false)}>追加</button></div>}<datalist id="subcategory-suggestions">{subcategoryList.map((name) => <option key={name} value={name} />)}</datalist></div>}
+        {showSubcategory && <div className="chip-input subcategory-input"><span className="field-label">細分類</span>{subcategory.trim() && <ul className="chip-list"><li className="chip"><span className="chip-text">{subcategory}</span><button type="button" className="chip-mini" aria-label="細分類を外す" onClick={() => setSubcategory("")}><Icon name="x" size={14} /></button></li></ul>}<div className="quick-list"><button type="button" className="quick quick-add" aria-label="細分類を新しく追加" aria-expanded={showSubcategoryInput} onClick={() => setShowSubcategoryInput((value) => !value)}>＋</button>{colorSubcategories.map((name) => <button key={name} type="button" className={`quick${name === subcategory.trim() ? " selected" : ""}`} aria-pressed={name === subcategory.trim()} onClick={() => setSubcategory(name === subcategory.trim() ? "" : name)}>{name}</button>)}</div>{showSubcategoryInput && <div className="chip-add"><input maxLength={TEXT_MAX.short} type="text" list="subcategory-suggestions" value={subcategory} placeholder="細分類の名前" aria-label="細分類を入力" onChange={(e) => setSubcategory(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.nativeEvent.isComposing) { e.preventDefault(); setShowSubcategoryInput(false); } }} /><button type="button" className="secondary-btn small" onClick={() => setShowSubcategoryInput(false)}>追加</button></div>}<datalist id="subcategory-suggestions">{subcategoryList.map((name) => <option key={name} value={name} />)}</datalist></div>}
 
-        <button type="button" className="link-btn detail-toggle" onClick={toggleDetail} aria-expanded={showDetail}>
-          {showDetail ? "詳細を閉じる" : `詳細${hasDetail ? "（入力あり）" : ""}`}
-        </button>
-        {showDetail && (
-          <div className="detail">
-            <div className={`detail-grid ${settings.planOnly ? "plan-only" : ""}`}>
-              {!settings.planOnly && <div className="detail-col">
-                <NagaraChips
+        {/* v1.16.0：「詳細」の折りたたみをやめ、オンの項目はタイトル・時刻と同じ並びに最初から出す */}
+        <div className="detail">
+            {showPeople && <ChipInput label="人" values={people} onChange={setPeople} suggestions={peopleList} priority={colorPeople} placeholder="例：友人" listId="people-suggestions" />}
+            {showPlaces && <PlaceInput values={places} onChange={setPlaces} suggestions={placeList} priority={colorPlaces} previous={isRule ? [] : previousActualPlaces(events, start, places)} fixed={FIXED_PLACES} listId="place-suggestions" />}
+            {showNagara && <NagaraChips
                   drafts={drafts}
                   onChange={setDrafts}
                   suggestions={nagaraList}
@@ -610,13 +601,7 @@ export default function EventModal({
                   allowTime={!isRule}
                   eventStart={allDay || isRule ? joinLocal(startDate, "09:00") : start}
                   eventEnd={allDay || isRule ? joinLocal(startDate, "10:00") : end}
-                />
-              </div>}
-              <div className="detail-col">
-                <ChipInput label="人" values={people} onChange={setPeople} suggestions={peopleList} priority={colorPeople} placeholder="例：友人" listId="people-suggestions" />
-              </div>
-            </div>
-            <PlaceInput values={places} onChange={setPlaces} suggestions={placeList} priority={colorPlaces} previous={isRule ? [] : previousActualPlaces(events, start, places)} fixed={FIXED_PLACES} listId="place-suggestions" />
+                />}
             <label className="field-label" htmlFor="memo-input">メモ</label>
             <AutoGrowTextarea
               id="memo-input"
@@ -647,8 +632,10 @@ export default function EventModal({
                 {autoJudged && <p className="hint">時刻から自動判定しています</p>}
               </>
             )}
-          </div>
-        )}
+            {!allItemsOn && onOpenRecordItems && (
+              <button type="button" className="link-btn record-items-link" onClick={openRecordItems}>ほかの項目も記録する（記録する項目）</button>
+            )}
+        </div>
 
         {isPlan && currentSnapshot && (
           <div className="revisions">
@@ -714,7 +701,7 @@ export default function EventModal({
         {confirmDiscard && <div className="scope-overlay">
           <div className="scope-choice" role="alertdialog" aria-modal="true" aria-label="入力を破棄">
             <p>入力した内容を破棄しますか？</p>
-            <div className="inline-actions"><button type="button" className="secondary-btn" onClick={() => setConfirmDiscard(false)}>キャンセル</button><button type="button" className="danger-btn" onClick={onClose}>破棄</button></div>
+            <div className="inline-actions"><button type="button" className="secondary-btn" onClick={() => setConfirmDiscard(false)}>キャンセル</button><button type="button" className="danger-btn" onClick={() => afterDiscard.current()}>破棄</button></div>
           </div>
         </div>}
       </div>

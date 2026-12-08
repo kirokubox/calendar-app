@@ -177,7 +177,10 @@ button { cursor: pointer; }
 .color-chip i { width: 16px; height: 16px; border-radius: 50%; display: inline-block; flex: none; }
 .color-chip.selected { border-color: var(--accent-dark); background: var(--kb-accent-soft); font-weight: 700; }
 .link-btn { align-self: flex-start; border: 0; background: transparent; color: var(--accent-dark); padding: 4px 0; font-size: 0.85rem; text-decoration: underline; }
-.detail { display: flex; flex-direction: column; gap: 6px; padding: 8px 10px; background: var(--kb-surface-2); border-radius: var(--kb-radius-m); }
+/* v1.16.0：入力の項目は箱に入れず、タイトル・時刻・色と同じ並びにする（「詳細」の折りたたみをやめた） */
+.detail { display: flex; flex-direction: column; gap: 12px; }
+.detail .chip-add { flex-wrap: nowrap; }
+.detail .chip-add input { min-width: 0; flex: 1 1 auto; }
 .segmented { display: inline-flex; border: 1px solid var(--kb-line-strong); border-radius: var(--kb-radius-s); overflow: hidden; align-self: flex-start; }
 .segmented button { border: 0; background: #fff; padding: 8px 18px; }
 .segmented button.on { background: var(--accent); color: var(--kb-on-accent); font-weight: 700; }
@@ -232,6 +235,10 @@ button { cursor: pointer; }
 .settings-foot { margin: 6px var(--kb-space-4) 0; color: var(--kb-text-2); font-size: var(--kb-fs-xs); line-height: 1.5; }
 section:not(.settings-menu) > .settings-foot { margin-left: 0; margin-right: 0; }
 .switch-row { cursor: pointer; }
+/* 記録する項目の行：名前の下に小さく説明（v1.16.0） */
+.item-switch-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.item-switch-hint { color: var(--kb-text-2); font-size: var(--kb-fs-xs); line-height: 1.4; }
+.record-items-link { min-height: 44px; }
 .switch { appearance: none; -webkit-appearance: none; flex: none; position: relative; width: 46px; height: 28px; margin: 0; border: 0; border-radius: 14px; background: var(--kb-line-strong, #c9d2d6); transition: background 0.15s; cursor: pointer; }
 .switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(15, 23, 42, 0.25); transition: transform 0.15s; }
 .switch:checked { background: var(--kb-accent); }
@@ -475,14 +482,6 @@ section:not(.settings-menu) > .settings-foot { margin-left: 0; margin-right: 0; 
 /* v0.3.0：入力シートの上部保存・詳細の2列・繰り返しの範囲選択 */
 .sheet-head-actions { display: flex; align-items: center; gap: 8px; }
 .primary-btn.small { min-height: 36px; padding: 0 16px; }
-.detail-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px 12px; align-items: start; }
-.detail-col { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
-.detail-col .chip-add { flex-wrap: nowrap; }
-.detail-col .chip-add input { min-width: 0; flex: 1 1 auto; }
-.detail-col .chip-add .secondary-btn { flex: none; padding: 0 8px; min-height: 36px; }
-@media (max-width: 479px) {
-  .detail-grid { grid-template-columns: minmax(0, 1fr); }
-}
 .scope-choice { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border: 1px solid var(--kb-line-strong); border-radius: var(--kb-radius-m); background: var(--tint); }
 .scope-overlay { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; padding: 20px; background: rgba(15, 23, 42, .45); }
 .scope-overlay .scope-choice { width: min(100%, 360px); max-height: 85dvh; overflow-y: auto; background: var(--bg); box-shadow: 0 10px 30px rgba(0,0,0,.2); }
@@ -677,7 +676,6 @@ button.welcome-row { cursor: pointer; }
 .event-photo-viewer { position: fixed; z-index: 1000; inset: 0; background: rgba(0,0,0,.9); display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 12px; padding: 16px; }
 .event-photo-viewer img { width: auto; height: auto; max-width: 100%; max-height: 80vh; object-fit: contain; }
 .event-photo-mark { font-size: .72em; }
-.detail-grid.plan-only { grid-template-columns: 1fr; }
 
 /* 推移の対象を選ぶチップ（v1.3.0。標準の選択欄の置き換え）。はみ出す分は横にスクロール */
 .filter-chips { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; scrollbar-width: none; }

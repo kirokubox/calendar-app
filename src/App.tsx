@@ -47,6 +47,7 @@ import type { SearchQuery } from "./searchLogic";
 import SettingsView from "./SettingsView";
 import WeekView from "./WeekView";
 import { mergeById, settingsForRestore } from "./backup";
+import { deriveRecordItems, recordItemsOf } from "./recordItems";
 import type { ActiveSleep, BackupFile, CalendarEvent, ColorId, Marker, Nagara, PlanRevision, RecurrenceRule, Settings, StartView, StoredPhoto } from "./types";
 
 type ViewMode = StartView;
@@ -92,6 +93,8 @@ export default function App() {
   const [viewMode, setViewMode] = useState<ViewMode>("week");
   const [ruleMessage, setRuleMessage] = useState("");
   const [view, setView] = useState<"calendar" | "settings" | "review" | "search">("calendar");
+  // 設定を開いたときに最初に出す画面（入力シートの「記録する項目」から開くとき。v1.16.0）
+  const [settingsScreen, setSettingsScreen] = useState<"home" | "items">("home");
   const [reviewKind, setReviewKind] = useState<PeriodKind>("week");
   const [reviewAnchor, setReviewAnchor] = useState(() => dateKeyOf(new Date()));
   const [searchQuery, setSearchQuery] = useState<SearchQuery>(EMPTY_QUERY);
@@ -223,9 +226,15 @@ export default function App() {
 
   // 本人前提をなくす移行（v1.7.0・v1.9.0、K11）：マーカーの候補と区間がまだ決まっていない設定に1回だけ入れる。復元で無くなったときも同じ。
   // 候補（v1.7.0）を先に決めてから区間（v1.9.0。昔の名前の書き換えを含む）を決め、1回で保存する（2つを別々に保存すると互いに上書きするため）
+  // 記録する項目（v1.16.0）も同じ1回の保存で決める：今あるデータで使っている項目だけオン（初めての人は全部オフ）
   useEffect(() => {
-    if (!loaded || (settings.markerLabels !== undefined && settings.markerPairs !== undefined)) return;
-    const withLabels = settings.markerLabels === undefined ? migrateMarkerLabels(settings, markers) : settings;
+    if (!loaded || (settings.markerLabels !== undefined && settings.markerPairs !== undefined && settings.recordItems !== undefined)) return;
+    const withItems = settings.recordItems === undefined ? { ...settings, recordItems: deriveRecordItems(events, nagara, markers) } : settings;
+    if (withItems.markerLabels !== undefined && withItems.markerPairs !== undefined) {
+      void saveSettings(withItems).then(() => setSettings(withItems)).catch(reportError);
+      return;
+    }
+    const withLabels = withItems.markerLabels === undefined ? migrateMarkerLabels(withItems, markers) : withItems;
     const pairs = migrateMarkerPairs(withLabels, markers, new Date().toISOString());
     const next = pairs ? pairs.settings : withLabels;
     const changed = pairs ? pairs.markers : [];
@@ -233,7 +242,9 @@ export default function App() {
       setSettings(next);
       if (changed.length > 0) setMarkers((prev) => mergeById(prev, changed));
     }).catch(reportError);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [loaded, settings, markers]);
+  const recordItems = recordItemsOf(settings);
   // 日表示は今日を開いているとき、週表示は今日を含む週のとき（2026-11-21 本人「週表示でしか基本使ってない」）
   const showsToday = (viewMode === "day" && dayKey === todayKey) || (viewMode === "week" && weekKeys.includes(todayKey));
   const bedtimeInfo = useMemo(
@@ -665,6 +676,7 @@ export default function App() {
         }}
         onSaveSession={handleSaveSession}
         onDeleteSession={handleDeleteSession}
+        onOpenRecordItems={() => { setModal(null); setSettingsScreen("items"); setView("settings"); }}
         onClose={closeModal}
       />
     );
@@ -744,7 +756,8 @@ export default function App() {
           markers={markers}
           activeSleep={activeSleep}
           ruleMessage={ruleMessage}
-          onBack={() => { setRuleMessage(""); setView("calendar"); }}
+          initialScreen={settingsScreen}
+          onBack={() => { setRuleMessage(""); setSettingsScreen("home"); setView("calendar"); }}
           onSaveSettings={handleSaveSettings}
           onRenameMarker={handleRenameMarker}
           onAddRule={() => { setRuleMessage(""); setModal({ mode: "rule", rule: newRuleDefaults(newId(), dateKeyOf(new Date())) }); }}
@@ -861,7 +874,7 @@ export default function App() {
               className="events-area"
               ref={areaRef}
               onClick={onAreaClick}
-              style={{ backgroundSize: `100% ${HOUR_HEIGHT}px`, right: settings.planOnly ? 0 : LANE_WIDTH }}
+              style={{ backgroundSize: `100% ${HOUR_HEIGHT}px`, right: recordItems.nagara ? LANE_WIDTH : 0 }}
             >
               {dayLayout.back.map(({ seg, variant, covered }) => (
                 <EventBlock
@@ -884,10 +897,10 @@ export default function App() {
                   onOpen={() => openEvent(seg.event)}
                 />
               ))}
-              {!settings.planOnly && <MarkerPins items={dayMarkers} hourHeight={HOUR_HEIGHT} mode="full" onOpen={(m) => setModal({ mode: "marker", marker: m })} />}
+              {recordItems.markers && <MarkerPins items={dayMarkers} hourHeight={HOUR_HEIGHT} mode="full" onOpen={(m) => setModal({ mode: "marker", marker: m })} />}
               {dayKey === todayKey && <div className="now-line" style={{ top: (nowMin / 60) * HOUR_HEIGHT }}><i /></div>}
             </div>
-            {!settings.planOnly && <div
+            {recordItems.nagara && <div
               className="lane"
               ref={laneRef}
               onClick={onLaneClick}
@@ -920,7 +933,7 @@ export default function App() {
         <WeekView
           dayKeys={weekKeys}
           events={events}
-          markers={settings.planOnly ? [] : markers}
+          markers={recordItems.markers ? markers : []}
           labelsByEvent={labelsByEvent}
           linked={linked}
           nowLocal={nowLocal}
@@ -946,6 +959,8 @@ export default function App() {
         <QuickPanel
           markerCandidates={markerLabels}
           sessionCandidates={sessionLabels}
+          showMarkers={recordItems.markers}
+          showSessions={recordItems.nagara}
           sleep={activeSleep}
           onMarker={(label) => void addMarker(label)}
           onStartSession={(label) => void startSession(label)}
