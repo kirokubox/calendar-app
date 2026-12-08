@@ -247,6 +247,21 @@ export async function saveMarkersAndSettings(markers: Marker[], settings: Settin
   });
 }
 
+/** 場所の種類の名前の変更（v2.0.0）：予定・実績・場所のセッション・繰り返しと設定を1回で書く */
+export async function saveRecordsAndSettings(c: { events: CalendarEvent[]; nagara: Nagara[]; recurrences: RecurrenceRule[] }, settings: Settings): Promise<void> {
+  const db = await openDb();
+  await new Promise<void>((resolve, reject) => {
+    const tx = db.transaction([EVENTS, NAGARA, RECURRENCES, SETTINGS], "readwrite");
+    for (const e of c.events) tx.objectStore(EVENTS).put(e);
+    for (const n of c.nagara) tx.objectStore(NAGARA).put(n);
+    for (const r of c.recurrences) tx.objectStore(RECURRENCES).put(r);
+    tx.objectStore(SETTINGS).put(settings, SETTINGS_KEY);
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error);
+  });
+}
+
 export async function saveSettings(settings: Settings): Promise<void> {
   await run<IDBValidKey>(SETTINGS, "readwrite", (s) => s.put(settings, SETTINGS_KEY));
 }

@@ -8,6 +8,7 @@ import { detourThreshold, formatClock, markerTimeRows, pairSummaries, sleepStart
 import { newId } from "./storage";
 import { diffBars, type DiffBar } from "./diffBars";
 import { monthlyTrend, yearMonths, yearPeople, yearPlaces } from "./yearLogic";
+import { placeReviewHiddenOf } from "./placeLogic";
 import { PieChart, StackedBarChart, StackedDetailPanel, type PieSlice } from "./ReviewCharts";
 import { availableReviewSections, hiddenReviewSections, isReviewSectionVisible, moveReviewSection, reviewSectionOrder, REVIEW_SECTIONS } from "./reviewSections";
 import {
@@ -80,8 +81,8 @@ export default function ReviewView({ events, nagara, markers, activeSleep = null
   const prevPeriod = useMemo(() => shiftPeriod(period, -1), [period]);
   const cutoff = useMemo(() => periodCutoff(period, nowLocal), [period, nowLocal]);
   const prevCutoff = useMemo(() => equivalentPreviousCutoff(period, prevPeriod, nowLocal), [period, prevPeriod, nowLocal]);
-  const stats = useMemo(() => computeReview(reviewEvents, reviewNagara, period, true, cutoff), [reviewEvents, reviewNagara, period, cutoff]);
-  const prevStats = useMemo(() => computeReview(reviewEvents, reviewNagara, prevPeriod, false, prevCutoff), [reviewEvents, reviewNagara, prevPeriod, prevCutoff]);
+  const stats = useMemo(() => computeReview(reviewEvents, reviewNagara, period, true, cutoff, settings), [reviewEvents, reviewNagara, period, cutoff, settings]);
+  const prevStats = useMemo(() => computeReview(reviewEvents, reviewNagara, prevPeriod, false, prevCutoff, settings), [reviewEvents, reviewNagara, prevPeriod, prevCutoff, settings]);
   const breakdown = useMemo(() => buildBreakdown(stats, settings), [stats, settings]);
   const diffRows = useMemo(() => buildDiffRows(stats, prevStats, settings), [stats, prevStats, settings]);
   const bars = useMemo(() => diffBars(diffRows), [diffRows]);
@@ -174,14 +175,16 @@ export default function ReviewView({ events, nagara, markers, activeSleep = null
   };
 
   // 人・場所の「除く／含める」（v1.0.0で上の段から各節の中へ移した。本人「人と場所を含めるの機能の違い意味がわかんない」）
+  // 外す場所の種類は設定で選ぶ（v2.0.0。初めは家・職場・移動）
+  const routineWords = ["仕事の記録", "通勤", ...placeReviewHiddenOf(settings)].join("・");
   const routineFilter = (
     <div className="review-routine-filter">
-      <span>仕事・家・移動を</span>
-      <div className="segmented" role="group" aria-label="仕事・家・職場・移動・通勤を数えるか">
+      <span>いつもの記録を</span>
+      <div className="segmented" role="group" aria-label={`${routineWords}を数えるか`}>
         <button type="button" className={!includeRoutine ? "on" : ""} aria-pressed={!includeRoutine} onClick={() => { setIncludeRoutine(false); setShowAllPeople(false); setShowAllPlaces(false); }}>除く</button>
         <button type="button" className={includeRoutine ? "on" : ""} aria-pressed={includeRoutine} onClick={() => { setIncludeRoutine(true); setShowAllPeople(false); setShowAllPlaces(false); }}>含める</button>
       </div>
-      <p className="hint">{includeRoutine ? "仕事の記録・家・職場・移動・通勤もすべて数えます。" : "仕事の記録・家・職場・移動・通勤を数えず、誰と・どこで過ごしたかを見やすくします。"}</p>
+      <p className="hint">{includeRoutine ? `${routineWords}もすべて数えます。` : `${routineWords}を数えず、誰と・どこで過ごしたかを見やすくします。外す場所の種類は、設定の「場所の種類」で変えられます。`}</p>
     </div>
   );
 
@@ -418,7 +421,7 @@ export default function ReviewView({ events, nagara, markers, activeSleep = null
         {visible("place") && <section style={{ order: sectionOrder.indexOf("place") + 1 }}>
           <h2>場所</h2>
           <h3>場所の種類ごとの時間</h3>
-          <p className="hint">入力で選んだ場所の種類でまとめます（家・職場・移動は自動）。</p>
+          <p className="hint">入力で選んだ種類と、設定の「場所の種類」で名前に付けた種類でまとめます。</p>
           {stats.placeKindTotals.length === 0 ? <p className="hint">この期間の場所はありません。</p> : (
             <div className="table-scroll">
               <table className="data-table">

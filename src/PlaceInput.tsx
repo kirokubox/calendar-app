@@ -1,9 +1,7 @@
 import { useRef, useState } from "react";
-import { PLACE_KINDS } from "./constants";
 import { addChipValue, moveItem, recentQuickCandidates } from "./eventLogic";
 import { Icon } from "./Icon";
 import { formatPlace, parsePlace } from "./placeLogic";
-import type { PlaceKind } from "./types";
 import { TEXT_MAX } from "./textLimits";
 
 interface Props {
@@ -14,14 +12,16 @@ interface Props {
   listId: string;
   priority?: string[];
   previous?: string[];
+  /** 場所の種類の並び（設定「場所の種類」。v2.0.0） */
+  kinds: string[];
 }
 
 /**
  * 場所・移動の入力：大分類（家・職場・作業場・飲食店・外出先・移動）を選び、詳しい名前を自由に入れて追加する。
  * 1件は「大分類＞名前」の文字で持つ（大分類だけ・名前だけでもよい）。順番は上下で入れ替えられる。
  */
-export default function PlaceInput({ values, onChange, suggestions, fixed, listId, priority = [], previous = [] }: Props) {
-  const [kind, setKind] = useState<PlaceKind | null>(null);
+export default function PlaceInput({ values, onChange, suggestions, fixed, listId, priority = [], previous = [], kinds }: Props) {
+  const [kind, setKind] = useState<string | null>(null);
   const [text, setText] = useState("");
   const [open, setOpen] = useState(false);
   const [activeChip, setActiveChip] = useState<string | null>(null);
@@ -35,14 +35,14 @@ export default function PlaceInput({ values, onChange, suggestions, fixed, listI
     setKind(null);
   };
   // 候補から「飲食店＞サイゼリヤ」のような大分類つきを選んだときは、そのまま使う
-  const addDraft = () => add(parsePlace(text).kind ? text : formatPlace(kind, text));
+  const addDraft = () => add(parsePlace(text, kinds).kind ? text : formatPlace(kind, text));
 
   /**
    * よく使う候補を押したとき。大分類つきはそのまま追加。大分類のない昔の名前は、大分類を選んでいればそれを付けて追加し、
    * 選んでいなければ名前欄に入れる（大分類を選んでから追加できる）
    */
   const pickQuick = (s: string) => {
-    if (parsePlace(s).kind) add(s);
+    if (parsePlace(s, kinds).kind) add(s);
     else if (kind) add(formatPlace(kind, s));
     else {
       setOpen(true);
@@ -73,7 +73,7 @@ export default function PlaceInput({ values, onChange, suggestions, fixed, listI
         </ul>
       )}
       <div className="place-kinds" role="group" aria-label="場所の種類">
-        {PLACE_KINDS.map((k) => (
+        {kinds.map((k) => (
           <button key={k} type="button" className={`place-kind${kind === k ? " selected" : ""}`} aria-pressed={kind === k} onPointerDown={(e) => e.preventDefault()} onClick={() => setKind(kind === k ? null : k)}>
             {k}
           </button>

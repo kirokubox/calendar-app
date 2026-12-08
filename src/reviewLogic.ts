@@ -1,6 +1,6 @@
 // 振り返り（集計）の純粋ロジック：期間・主行動の等分スイープ・未記録・前期間差・棒グラフ・ながら交差・書式。
 import { colorDisplayName } from "./colors.js";
-import { MOVING_PLACE, PARENT_CATEGORIES } from "./constants.js";
+import { PARENT_CATEGORIES } from "./constants.js";
 import { isHoliday } from "./holidays.js";
 import { addDays, addMonths, diffDays, formatMonthLabel, formatShortDate, startOfMonth, startOfWeek, toLocal } from "./dateUtils.js";
 import { titleTokens } from "./eventLogic.js";
@@ -116,8 +116,6 @@ interface MainSpan extends Span {
   source: CalendarEvent["source"];
   /** タイトルを「→」「▶」「/」で区切った要素 */
   tokens: Set<string>;
-  /** 場所欄が乗り物・徒歩など、移動を表しているか */
-  moving: boolean;
 }
 interface LabelSpan extends Span {
   label: string;
@@ -213,7 +211,7 @@ const SEP = "\u0000";
  * 期間内に絞ってから計算し、日の境目（0時）でも区切って日ごとの値も出す。
  * detail=false のときは、ながら・場所の集計を省く（前期間の差だけが欲しいとき）。
  */
-export function computeReview(events: CalendarEvent[], nagara: Nagara[], period: Period, detail = true, cutoff?: string): ReviewStats {
+export function computeReview(events: CalendarEvent[], nagara: Nagara[], period: Period, detail = true, cutoff?: string, settings?: Settings): ReviewStats {
   const P0 = absMin(`${period.start}T00:00`);
   const fullP1 = absMin(`${period.end}T00:00`);
   const P1 = cutoff === undefined ? fullP1 : Math.max(P0, Math.min(fullP1, absMin(cutoff)));
@@ -229,7 +227,7 @@ export function computeReview(events: CalendarEvent[], nagara: Nagara[], period:
     mains.push({
       s, t, ev: e, key: colorKeyOf(e), people: e.people.length > 0, title: e.title.trim(),
       detailOverride: e.subcategory, source: e.source,
-      tokens: new Set(titleTokens(e.title)), moving: e.places.some((p) => MOVING_PLACE.test(p)),
+      tokens: new Set(titleTokens(e.title)),
     });
   }
   // 継続中のセッションは、集計の終わり（現在の期間は現在時刻）まで続いているものとして数える
@@ -241,7 +239,7 @@ export function computeReview(events: CalendarEvent[], nagara: Nagara[], period:
   const placeSharedSpans = new Map<string, Span[]>();
   const kindSpans = new Map<string, Span[]>();
   const kindSharedSpans = new Map<string, Span[]>();
-  const kindOf = (label: string) => placeKindOf(label) ?? UNCLASSIFIED;
+  const kindOf = (label: string) => placeKindOf(label, settings) ?? UNCLASSIFIED;
   const pushSpan = (target: Map<string, Span[]>, label: string, sp: Span) => {
     const list = target.get(label) ?? [];
     list.push(sp);

@@ -755,3 +755,4 @@ button.welcome-row { cursor: pointer; }
 .diff-bar-name svg { color: var(--kb-text-2); }
 .diff-children { margin: var(--kb-space-2) 0 0 14px; padding-left: 10px; border-left: 2px solid var(--kb-line); }
 .detour-rules { list-style: none; margin: var(--kb-space-2) 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.inline-actions .danger-text { color: var(--kb-danger); }

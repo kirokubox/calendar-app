@@ -1,8 +1,8 @@
-import { MOVING_PLACE, PARENT_CATEGORIES } from "./constants.js";
+import { PARENT_CATEGORIES } from "./constants.js";
 import { isCommuteEvent } from "./workdayLogic.js";
 import { addDays, addMinutes, datePart, formatShortDate } from "./dateUtils.js";
 import { peopleInPeriod } from "./peopleLogic.js";
-import { parsePlace } from "./placeLogic.js";
+import { placeKindOf, placeReviewHiddenOf } from "./placeLogic.js";
 import { colorKeyOf, computeReview, isMainEvent, parentOf, reviewNagaraInterval, type Period, type ReviewStats, type StackedDay, type StackedSegment } from "./reviewLogic.js";
 import type { CalendarEvent, Nagara, ParentCategory, Settings } from "./types.js";
 
@@ -50,9 +50,10 @@ export function isRoutineEvent(event: CalendarEvent, period: Period, cutoff: str
   return parentOf(colorKeyOf(event), settings) === "仕事" || isCommuteEvent(event, settings);
 }
 
-export function isRoutinePlace(label: string): boolean {
-  const place = parsePlace(label);
-  return ["家", "職場", "移動"].includes(place.kind ?? "") || (place.kind === null && (label === "自宅" || label === "会社" || MOVING_PLACE.test(label)));
+/** 振り返りの「除く」で外す場所か：設定「場所の種類」で外すと決めた種類（初めは家・職場・移動。v2.0.0） */
+export function isRoutinePlace(label: string, settings?: Settings): boolean {
+  const kind = placeKindOf(label, settings);
+  return kind !== null && placeReviewHiddenOf(settings).includes(kind);
 }
 
 /** 場所の時間は既存の「場所・移動ごとの時間」と同じ集計を使い、日数だけ区間から数える。 */
@@ -60,7 +61,7 @@ export function yearPlaces(stats: ReviewStats, events: CalendarEvent[], nagara: 
   const selectedEvents = includeRoutine ? events : events.filter((e) => !isRoutineEvent(e, period, cutoff, settings));
   const selectedIds = new Set(selectedEvents.map((e) => e.id));
   const selectedNagara = includeRoutine ? nagara : nagara.filter((n) => n.eventId === null || selectedIds.has(n.eventId));
-  const placeStats = includeRoutine ? stats : computeReview(selectedEvents, selectedNagara, period, true, cutoff);
+  const placeStats = includeRoutine ? stats : computeReview(selectedEvents, selectedNagara, period, true, cutoff, settings);
   const days = new Map<string, Set<string>>();
   const mark = (label: string, start: string, end: string) => {
     const from = start > `${period.start}T00:00` ? start : `${period.start}T00:00`;
@@ -77,7 +78,7 @@ export function yearPlaces(stats: ReviewStats, events: CalendarEvent[], nagara: 
     if (interval) mark(n.label, interval.start, interval.end);
   }
   return placeStats.placeTotals
-    .filter((p) => includeRoutine || !isRoutinePlace(p.label))
+    .filter((p) => includeRoutine || !isRoutinePlace(p.label, settings))
     .map((p) => ({ ...p, days: days.get(p.label)?.size ?? 0 }))
     .sort((a, b) => b.minutes + b.sharedMinutes - a.minutes - a.sharedMinutes || a.label.localeCompare(b.label, "ja"));
 }

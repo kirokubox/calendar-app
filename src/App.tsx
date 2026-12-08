@@ -26,7 +26,7 @@ import {
 } from "./nagaraLogic";
 import {
   commitChanges, deleteMarker, deleteNagara, getActiveSleep, getAllEvents, getAllMarkers, getAllNagara, getAllRecurrences, getAllRevisions, getSettings,
-  newId, putMarker, putNagara, requestPersistentStorage, restoreAll, saveActiveSleep, saveMarkersAndSettings, saveSettings, type Changes,
+  newId, putMarker, putNagara, requestPersistentStorage, restoreAll, saveActiveSleep, saveMarkersAndSettings, saveRecordsAndSettings, saveSettings, type Changes,
 } from "./storage";
 import EventModal, { type EditScope, type ModalTab } from "./EventModal";
 import EventBlock, { eventStyle } from "./EventBlock";
@@ -48,6 +48,7 @@ import SettingsView from "./SettingsView";
 import WeekView from "./WeekView";
 import { mergeById, settingsForRestore } from "./backup";
 import { deriveRecordItems, recordItemsOf } from "./recordItems";
+import { migratePlaceSettings, renamePlaceKind } from "./placeLogic";
 import type { ActiveSleep, BackupFile, CalendarEvent, ColorId, Marker, Nagara, PlanRevision, RecurrenceRule, Settings, StartView, StoredPhoto } from "./types";
 
 type ViewMode = StartView;
@@ -228,8 +229,10 @@ export default function App() {
   // 候補（v1.7.0）を先に決めてから区間（v1.9.0。昔の名前の書き換えを含む）を決め、1回で保存する（2つを別々に保存すると互いに上書きするため）
   // 記録する項目（v1.16.0）も同じ1回の保存で決める：今あるデータで使っている項目だけオン（初めての人は全部オフ）
   useEffect(() => {
-    if (!loaded || (settings.markerLabels !== undefined && settings.markerPairs !== undefined && settings.recordItems !== undefined)) return;
-    const withItems = settings.recordItems === undefined ? { ...settings, recordItems: deriveRecordItems(events, nagara, markers) } : settings;
+    if (!loaded || (settings.markerLabels !== undefined && settings.markerPairs !== undefined && settings.recordItems !== undefined && settings.placeKinds !== undefined)) return;
+    // 場所の種類（v2.0.0）：前の名前の当て方どおりの対応を1回だけ入れる
+    const withPlaces = migratePlaceSettings(settings, events, nagara);
+    const withItems = withPlaces.recordItems === undefined ? { ...withPlaces, recordItems: deriveRecordItems(events, nagara, markers) } : withPlaces;
     if (withItems.markerLabels !== undefined && withItems.markerPairs !== undefined) {
       void saveSettings(withItems).then(() => setSettings(withItems)).catch(reportError);
       return;
@@ -556,6 +559,16 @@ export default function App() {
     setSettings(next);
   };
 
+  // 場所の種類の名前を変える（v2.0.0）：これまでの記録の種類も一緒に書き換える
+  const handleRenamePlaceKind = async (from: string, to: string) => {
+    const r = renamePlaceKind(settings, events, nagara, recurrences, from, to, new Date().toISOString());
+    await saveRecordsAndSettings({ events: r.events, nagara: r.nagara, recurrences: r.rules }, r.settings);
+    setSettings(r.settings);
+    if (r.events.length > 0) setEvents((prev) => mergeById(prev, r.events));
+    if (r.nagara.length > 0) setNagara((prev) => mergeById(prev, r.nagara));
+    if (r.rules.length > 0) setRecurrences((prev) => mergeById(prev, r.rules));
+  };
+
   const handleRestore = async (backup: BackupFile, sourceVersion: 1 | 2, photos: StoredPhoto[] = []) => {
     const nextSettings = settingsForRestore(backup, sourceVersion, settings);
     await restoreAll({
@@ -760,6 +773,7 @@ export default function App() {
           onBack={() => { setRuleMessage(""); setSettingsScreen("home"); setView("calendar"); }}
           onSaveSettings={handleSaveSettings}
           onRenameMarker={handleRenameMarker}
+          onRenamePlaceKind={handleRenamePlaceKind}
           onAddRule={() => { setRuleMessage(""); setModal({ mode: "rule", rule: newRuleDefaults(newId(), dateKeyOf(new Date())) }); }}
           onEditRule={(rule) => { setRuleMessage(""); setModal({ mode: "rule", rule }); }}
           onToggleRule={handleToggleRule}

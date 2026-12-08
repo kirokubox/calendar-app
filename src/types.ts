@@ -193,6 +193,12 @@ export interface Settings {
   commuteSubcategories?: string[];
   /** 記録する項目（v1.16.0）。無い＝まだ決めていない。起動時に今あるデータから決まる（deriveRecordItems） */
   recordItems?: RecordItems;
+  /** 場所の種類の並び（v2.0.0）。無い＝まだ移行していない。起動時に migratePlaceSettings で決まる */
+  placeKinds?: string[];
+  /** 種類の無い場所（名前だけの記録）に付けた種類。名前 → 種類（v2.0.0。記録の文字は書き換えない） */
+  placeKindMap?: Record<string, string>;
+  /** 振り返りの人・場所で「除く」を選んだときに外す場所の種類（v2.0.0。無い＝家・職場・移動） */
+  placeReviewHidden?: string[];
 }
 
 /** 記録する項目のオン・オフ。オフの項目は入力欄と振り返りの節を出さない（記録は消さない） */
@@ -204,8 +210,8 @@ export interface RecordItems {
   markers: boolean;
 }
 
-/** 場所の大分類。場所欄の1件は「大分類＞詳しい名前」か「大分類」だけの文字で持つ（v0.7.0〜） */
-export type PlaceKind = "家" | "職場" | "作業場" | "飲食店" | "外出先" | "移動";
+/** 場所の種類。場所欄の1件は「種類＞詳しい名前」か「種類」だけの文字で持つ（v0.7.0〜）。v2.0.0から自分で作れる（settings.placeKinds） */
+export type PlaceKind = string;
 
 /** 「前回」の一覧の項目。名前で検索し、前回からの日数を出す */
 export interface LastItem {

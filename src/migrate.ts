@@ -64,6 +64,15 @@ export function migrateEvent(raw: Rec): CalendarEvent {
 }
 
 /** 保存済みの設定（v1・v2・空）をv2にする。足りない項目は既定値 */
+/** 場所の種類の設定（v2.0.0）。形の違う値は捨てる（捨てると起動時に移行し直す） */
+export function placeSettingsOf(raw: Record<string, unknown>): Pick<Settings, "placeKinds" | "placeKindMap" | "placeReviewHidden"> {
+  const out: Pick<Settings, "placeKinds" | "placeKindMap" | "placeReviewHidden"> = {};
+  if (isStringArray(raw.placeKinds)) out.placeKinds = [...new Set(raw.placeKinds.map((k) => k.trim()).filter((k) => k !== ""))];
+  if (isRecord(raw.placeKindMap) && Object.values(raw.placeKindMap).every((v) => typeof v === "string")) out.placeKindMap = { ...(raw.placeKindMap as Record<string, string>) };
+  if (isStringArray(raw.placeReviewHidden)) out.placeReviewHidden = [...raw.placeReviewHidden];
+  return out;
+}
+
 export function isStringArray(value: unknown): value is string[] {
   return Array.isArray(value) && value.every((x) => typeof x === "string");
 }
@@ -112,6 +121,7 @@ export function migrateSettings(raw: unknown): Settings {
     ...(isMarkerPairList(raw.markerPairs) ? { markerPairs: raw.markerPairs.map((p) => ({ id: p.id, start: p.start, end: p.end, name: p.name })) } : {}),
     ...workSettingsOf(raw),
     ...(isRecordItems(raw.recordItems) ? { recordItems: { ...raw.recordItems } } : {}),
+    ...placeSettingsOf(raw),
   };
 }
 

@@ -1,6 +1,6 @@
 import type { ParentCategory, PlaceKind, Settings } from "./types.js";
 
-export const APP_VERSION = "1.16.0";
+export const APP_VERSION = "2.0.0";
 export const BACKUP_APP_NAME = "calendar-app";
 export const PHOTO_MAX_EDGE = 1200;
 export const THUMB_MAX_EDGE = 360;
@@ -69,8 +69,6 @@ export const FIXED_PLACES = ["家", "職場", "移動＞電車", "移動＞徒�
 export const PLACE_SEP = "＞";
 /** 場所の大分類（イベントの入力で選ぶ） */
 export const PLACE_KINDS: PlaceKind[] = ["家", "職場", "作業場", "飲食店", "外出先", "移動"];
-/** 移動手段とみなす場所（大分類のない古い場所の判定に使う） */
-export const MOVING_PLACE = /電車|徒歩|バス|タクシー|自転車|新幹線|飛行機|移動|^車$/;
 /** 継続中のセッション・睡眠を「長時間」として目立たせる分数 */
 export const LONG_RUNNING_MINUTES = 12 * 60;
 

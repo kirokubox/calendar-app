@@ -19,6 +19,8 @@ import WorkdaySettings from "./WorkdaySettings";
 import { workWeekdaysOf } from "./workdayLogic";
 import type { ActiveSleep, BackupFile, CalendarEvent, Marker, Nagara, ParentCategory, PlanRevision, RecurrenceRule, Settings, StartView, StoredPhoto } from "./types";
 import { TEXT_MAX } from "./textLimits";
+import PlaceKindSettings from "./PlaceKindSettings";
+import { placeKindsOf } from "./placeLogic";
 import { RECORD_ITEMS, recordItemsOf, recordItemsSummary, savedRecordItems, type RecordItemKey } from "./recordItems";
 
 interface Props {
@@ -36,6 +38,8 @@ interface Props {
   onSaveSettings: (settings: Settings) => Promise<void>;
   /** マーカーの名前を変える（v1.9.0） */
   onRenameMarker: (from: string, to: string, includePast: boolean) => Promise<void>;
+  /** 場所の種類の名前を変える（v2.0.0） */
+  onRenamePlaceKind: (from: string, to: string) => Promise<void>;
   onAddRule: () => void;
   onEditRule: (rule: RecurrenceRule) => void;
   onToggleRule: (rule: RecurrenceRule) => Promise<void>;
@@ -63,9 +67,9 @@ function displayDateTime(iso: string): string {
 // .ics の読み取り（ical.js）は大きいので、取り込みの画面を開いたときだけ読む（v1.8.0）
 const IcsImportSettings = lazy(() => import("./IcsImportSettings"));
 
-type SettingScreen = "home" | "items" | "start" | "week" | "plan" | "labels" | "parents" | "bedtime" | "work" | "last" | "markers" | "recurrence" | "ai" | "ics" | "icsImport" | "google" | "backup" | "about";
+type SettingScreen = "home" | "items" | "places" | "start" | "week" | "plan" | "labels" | "parents" | "bedtime" | "work" | "last" | "markers" | "recurrence" | "ai" | "ics" | "icsImport" | "google" | "backup" | "about";
 const SCREEN_TITLE: Record<SettingScreen, string> = {
-  home: "設定", items: "記録する項目", start: "起動時の表示", week: "週の始まり", plan: "予定だけモード",
+  home: "設定", items: "記録する項目", places: "場所の種類", start: "起動時の表示", week: "週の始まり", plan: "予定だけモード",
   labels: "カテゴリ（色ごとの名前）", parents: "大分類の割り当て", bedtime: "就寝予定の時刻", work: "仕事と休み",
   last: "前回からの日数", markers: "マーカー", recurrence: "繰り返し", ai: "AI用の書き出し", ics: "ほかのカレンダーへ書き出し",
   icsImport: "ほかのカレンダーから取り込み", google: "従来形式の取り込み", backup: "バックアップ", about: "このアプリについて",
@@ -121,7 +125,7 @@ function ChoiceList<T extends string | number>({ options, value, disabled, onPic
 }
 
 export default function SettingsView({
-  settings, initialScreen = "home", events, nagara, revisions, recurrences, markers, activeSleep, ruleMessage, onBack, onSaveSettings, onRenameMarker, onAddRule, onEditRule, onToggleRule, onDeleteRecurrence, onRestore, onImportGoogle,
+  settings, initialScreen = "home", events, nagara, revisions, recurrences, markers, activeSleep, ruleMessage, onBack, onSaveSettings, onRenameMarker, onRenamePlaceKind, onAddRule, onEditRule, onToggleRule, onDeleteRecurrence, onRestore, onImportGoogle,
 }: Props) {
   const [labels, setLabels] = useState<Record<string, string>>({ ...settings.colorLabels });
   const [labelMessage, setLabelMessage] = useState("");
@@ -335,6 +339,7 @@ export default function SettingsView({
             <SettingRow label="就寝予定の時刻" value={`仕事前 ${settings.weekdayBedtime ?? "未設定"}・休日前 ${settings.holidayBedtime ?? "未設定"}`} onClick={() => setScreen("bedtime")} />
             <SettingRow label="仕事と休み" value={workSummary(settings)} onClick={() => setScreen("work")} />
             <SettingRow label="前回からの日数の項目" onClick={() => setScreen("last")} />
+            {items.places && <SettingRow label="場所の種類" value={`${placeKindsOf(settings).length}種類`} onClick={() => setScreen("places")} />}
             {items.markers && <SettingRow label="マーカー" onClick={() => setScreen("markers")} />}
             <SettingRow label="繰り返し" onClick={() => setScreen("recurrence")} />
           </section>
@@ -405,6 +410,8 @@ export default function SettingsView({
           </div>
           {itemsMessage && <p className="settings-foot" role="alert">{itemsMessage}</p>}
         </section>}
+
+        {screen === "places" && <PlaceKindSettings settings={settings} events={events} nagara={nagara} recurrences={recurrences} onSaveSettings={onSaveSettings} onRenameKind={onRenamePlaceKind} />}
 
         {screen === "week" && <section>
           <ChoiceList options={Array.from({ length: 7 }, (_, i) => ({ value: i, label: `${weekdayName(i)}曜日` }))} value={settings.weekStartDay} disabled={busy} onPick={(d) => void changeWeekStart(d)} />

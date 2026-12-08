@@ -9,6 +9,7 @@ import { displayTitle, titleTokens } from "./eventLogic.js";
 import { detourThreshold, formatClock, markerTimeLabel, markerTimeRows, markersInRange, markersWithGaps, pairSummaries, sleepStarts } from "./markerLogic.js";
 import { isOngoing, ongoingSessions, sessionInterval, sessionLabelsOverlapping } from "./nagaraLogic.js";
 import { planLabel } from "./planLogic.js";
+import { placeKindsOf } from "./placeLogic.js";
 import type { ActiveSleep, CalendarEvent, Marker, Nagara, PlanRevision, Settings } from "./types.js";
 
 /** 表のセル用：`|` をエスケープし、改行は <br> にする */
@@ -56,8 +57,8 @@ export function buildReviewMarkdown(input: MarkdownInput): string {
   const markers = input.markers ?? [];
   const prevPeriod = shiftPeriod(period, -1);
   const cutoff = periodCutoff(period, nowLocal);
-  const cur = computeReview(events, nagara, period, true, cutoff);
-  const prev = computeReview(events, nagara, prevPeriod, false, equivalentPreviousCutoff(period, prevPeriod, nowLocal));
+  const cur = computeReview(events, nagara, period, true, cutoff, settings);
+  const prev = computeReview(events, nagara, prevPeriod, false, equivalentPreviousCutoff(period, prevPeriod, nowLocal), settings);
   const total = cur.periodMinutes;
   const lastDay = addDays(period.end, -1);
   const out: string[] = [];
@@ -78,7 +79,7 @@ export function buildReviewMarkdown(input: MarkdownInput): string {
   out.push("  - ながらの時間は、セッションとイベントに付けたながらを時間区間の和集合で数える（同じラベルが重なっても二重に数えない）");
   out.push("  - 明細の「ながら」列の（セッション：〜）は、そのイベントの時間に重なっていたセッション。イベントごとにながらを入れ直していなくても、ここから読める");
   out.push("  - 場所・移動は、イベントの場所欄（電車・徒歩などの移動手段を含む）と場所セッションから数える。場所が複数あるイベントは内訳が分からないので、別の列に分ける");
-  out.push("  - 場所欄の1件は「場所の種類＞詳しい名前」（例：飲食店＞サイゼリヤ、移動＞電車）か種類だけ（例：家）。場所の種類は 家・職場・作業場（作業をしに行く場所）・飲食店・外出先（作業以外をしに行く場所）・移動 の6つで、入力のたびに選ぶ。「＞」のない場所は場所の種類を付ける前の記録（その場所の種類は名前から推測しない）");
+  out.push(`  - 場所欄の1件は「場所の種類＞詳しい名前」（例：飲食店＞サイゼリヤ）か種類だけ（例：家）。場所の種類は ${placeKindsOf(settings).join("・")} で、入力のたびに選ぶ（種類は本人が設定で決める）。種類のない名前は、本人が設定で種類を付けたものだけその種類として数え、名前から推測しない`);
   out.push("  - マーカーは時刻だけの記録（開場・出発など）。時間構成には足さない。マーカーが無いことは「しなかった」ではなく「時刻未記録」");
   out.push("  - 日ごとの明細は実績・不明、ながら・場所セッション、マーカーだけ。予定は「3. 予定」と「4. キャンセルと予定の変更」に分けて載せる（予定を実績として読まない）");
   out.push("  - 明細の「予定」列は、その実績が対応する予定（予定通り・実績を入力で記録したもの）");
@@ -129,7 +130,7 @@ export function buildReviewMarkdown(input: MarkdownInput): string {
     "",
   );
   out.push("### 場所の種類ごとの時間", "");
-  out.push("場所の種類は入力のたびに選んだもの（種類のない古い記録は、家・職場・移動手段だけ自動、それ以外は未分類）。その種類だけ＝種類が1つのイベントと場所セッション。複数の種類のうちの1つ＝種類の違う場所を複数持つイベントの長さ（足し合わせない）。", "");
+  out.push("場所の種類は入力のたびに選んだもの（種類のない名前は、設定で種類を付けたものだけその種類、それ以外は未分類）。その種類だけ＝種類が1つのイベントと場所セッション。複数の種類のうちの1つ＝種類の違う場所を複数持つイベントの長さ（足し合わせない）。", "");
   out.push(
     ...(cur.placeKindTotals.length > 0
       ? table(["場所の種類", "その種類だけ", "複数の種類のうちの1つ"], cur.placeKindTotals.map((p) => [p.label, formatDuration(p.minutes), formatDuration(p.sharedMinutes)]))

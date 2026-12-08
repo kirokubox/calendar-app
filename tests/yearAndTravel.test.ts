@@ -5,6 +5,7 @@ import { eventDefaults } from "../src/migrate.js";
 import { detourThreshold, pairRuns, pairSummaries } from "../src/markerLogic.js";
 import { computeReview, equivalentPreviousCutoff, periodOf, planOnlyReviewEvents, shiftPeriod } from "../src/reviewLogic.js";
 import { isRoutineEvent, isRoutinePlace, yearPeople, yearPlaces, yearMonths } from "../src/yearLogic.js";
+import { migratePlaceSettings } from "../src/placeLogic.js";
 import type { CalendarEvent, Marker } from "../src/types.js";
 
 const stamp = "2026-01-01T00:00:00.000Z";
@@ -29,14 +30,16 @@ test("年の境目で切り、前年を今年と同じ経過時間で比べる",
 });
 
 test("年の上位は通常の人・場所を除き、切り替えで含める", () => {
-  const settings = defaultSettings();
-  settings.categoryParents["1"] = "仕事";
-  settings.categoryParents["2"] = "自由時間";
+  const base = defaultSettings();
+  base.categoryParents["1"] = "仕事";
+  base.categoryParents["2"] = "自由時間";
   const period = periodOf("year", "2026-06-01", 1);
   const events = [
     { ...event("work", "勤務", "2026-01-02T09:00", "2026-01-02T17:00"), colorId: "1", people: ["同僚"], places: ["職場"] },
     { ...event("trip", "散歩", "2026-01-03T10:00", "2026-01-03T12:00"), colorId: "2", people: ["友人"], places: ["外出先＞公園", "移動＞電車", "自宅"] },
   ];
+  // 種類の無い「自宅」は、移るときに前の当て方どおり家になる（v2.0.0）
+  const settings = migratePlaceSettings(base, events, []);
   const cutoff = "2026-02-01T00:00";
   const stats = computeReview(events, [], period, true, cutoff);
   assert.deepEqual(yearPeople(events, period, cutoff, cutoff, false, settings).map((p) => p.name), ["友人"]);
@@ -55,10 +58,13 @@ test("古い電車と通勤の寄り道を除き、含めると戻す", () => {
   ];
   const cutoff = "2026-02-01T00:00";
   const stats = computeReview(events, [], period, true, cutoff);
-  assert.equal(isRoutinePlace("電車"), true);
+  // 名前からは当てない（v2.0.0）。移るときに前の当て方どおり移動を付けた端末では外れる
+  assert.equal(isRoutinePlace("電車"), false);
+  const migrated = migratePlaceSettings(settings, events, []);
+  assert.equal(isRoutinePlace("電車", migrated), true);
   assert.equal(isRoutineEvent(events[0], period, cutoff, settings), true);
-  assert.deepEqual(yearPlaces(stats, events, [], period, cutoff, false, settings).map((place) => place.label), ["外出先＞公園"]);
-  assert.deepEqual(yearPlaces(stats, events, [], period, cutoff, true, settings).map((place) => place.label).sort(), ["外出先＞公園", "外出先＞売店", "電車"].sort());
+  assert.deepEqual(yearPlaces(stats, events, [], period, cutoff, false, migrated).map((place) => place.label), ["外出先＞公園"]);
+  assert.deepEqual(yearPlaces(stats, events, [], period, cutoff, true, migrated).map((place) => place.label).sort(), ["外出先＞公園", "外出先＞売店", "電車"].sort());
   assert.deepEqual(yearPeople(events, period, cutoff, cutoff, false, settings).map((person) => person.name), []);
 });
 

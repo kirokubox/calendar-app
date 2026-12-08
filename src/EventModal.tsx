@@ -26,6 +26,7 @@ import { useBackdropClose } from "./useBackdropClose";
 import type { CalendarEvent, ColorId, EventKind, Nagara, PlanRevision, RecurrenceRule, Settings, StoredPhoto } from "./types";
 import { TEXT_MAX } from "./textLimits";
 import { recordItemsOf } from "./recordItems";
+import { parsePlace, placeKindsOf } from "./placeLogic";
 
 export type ModalTab = "event" | "session";
 /** 繰り返しから作った予定を編集したときの反映範囲 */
@@ -90,6 +91,7 @@ export default function EventModal({
   const editing = mode === "edit" && event !== null;
   // 記録する項目（v1.16.0）。オフでも、その記録にもう入っている項目は出す（見えないまま残らないように）
   const items = recordItemsOf(settings);
+  const placeKinds = placeKindsOf(settings);
   const [tab, setTab] = useState<ModalTab>(mode === "session" ? "session" : items.nagara ? initialTab : "event");
   // 編集なら元のイベント、「実績を入力」なら元の予定の内容を初期値にする
   const src = event ?? template;
@@ -591,7 +593,7 @@ export default function EventModal({
         {/* v1.16.0：「詳細」の折りたたみをやめ、オンの項目はタイトル・時刻と同じ並びに最初から出す */}
         <div className="detail">
             {showPeople && <ChipInput label="人" values={people} onChange={setPeople} suggestions={peopleList} priority={colorPeople} placeholder="例：友人" listId="people-suggestions" />}
-            {showPlaces && <PlaceInput values={places} onChange={setPlaces} suggestions={placeList} priority={colorPlaces} previous={isRule ? [] : previousActualPlaces(events, start, places)} fixed={FIXED_PLACES} listId="place-suggestions" />}
+            {showPlaces && <PlaceInput values={places} onChange={setPlaces} suggestions={placeList} priority={colorPlaces} previous={isRule ? [] : previousActualPlaces(events, start, places)} fixed={FIXED_PLACES.filter((p) => parsePlace(p, placeKinds).kind !== null)} kinds={placeKinds} listId="place-suggestions" />}
             {showNagara && <NagaraChips
                   drafts={drafts}
                   onChange={setDrafts}
