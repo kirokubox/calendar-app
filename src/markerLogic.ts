@@ -1,6 +1,7 @@
 // マーカー（時刻だけの記録）の純粋ロジック：検証・並べ替え・経過時間・候補。
 import { addDays, datePart, diffMinutes, isLocalDateTime, joinLocal, timeToMinutes, timePart } from "./dateUtils.js";
 import { colorKeyOf, parentOf } from "./reviewLogic.js";
+import { sleepParentOf } from "./parentLogic.js";
 import type { ActiveSleep, CalendarEvent, Marker, MarkerPair, Settings } from "./types.js";
 
 /** 時刻の線は動かさず、表示タグだけ下へずらして重なりを避ける。 */
@@ -39,7 +40,7 @@ export function pairDisplayName(pair: Pick<MarkerPair, "start" | "end" | "name">
  */
 export function sleepStarts(events: CalendarEvent[], settings: Settings, activeSleep: ActiveSleep | null = null): string[] {
   const out = events
-    .filter((e) => e.kind !== "plan" && !e.allDay && e.title.trim() !== "仮眠" && parentOf(colorKeyOf(e), settings) === "睡眠")
+    .filter((e) => e.kind !== "plan" && !e.allDay && e.title.trim() !== "仮眠" && parentOf(colorKeyOf(e), settings) === sleepParentOf(settings))
     .map((e) => e.start);
   if (activeSleep && !activeSleep.nap) out.push(activeSleep.start);
   return [...new Set(out)].sort();

@@ -4,6 +4,7 @@
 import { addDays, parseDateKey } from "./dateUtils.js";
 import { isHoliday } from "./holidays.js";
 import { colorKeyOf, parentOf } from "./reviewLogic.js";
+import { workParentOf } from "./parentLogic.js";
 import type { CalendarEvent, Settings } from "./types.js";
 
 export const DEFAULT_WORK_WEEKDAYS = [1, 2, 3, 4, 5];
@@ -41,7 +42,7 @@ export function matchesRoleName(e: Pick<CalendarEvent, "title" | "subcategory">,
 
 /** 休みの役目の名前（有休など）の、仕事のカテゴリの記録か */
 export function isLeaveEvent(e: CalendarEvent, s: Settings): boolean {
-  return matchesRoleName(e, leaveSubcategoriesOf(s)) && parentOf(colorKeyOf(e), s) === "仕事";
+  return matchesRoleName(e, leaveSubcategoriesOf(s)) && parentOf(colorKeyOf(e), s) === workParentOf(s);
 }
 
 /** 通勤の役目の名前の記録か（細分類か題名） */
@@ -57,7 +58,7 @@ export function isCommuteEvent(e: CalendarEvent, s: Settings): boolean {
 export function isOffDay(dayKey: string, events: CalendarEvent[], s: Settings): boolean {
   const onDay = events.filter((e) => e.start.slice(0, 10) === dayKey && e.status !== "cancelled");
   if (onDay.some((e) => isLeaveEvent(e, s))) return true;
-  if (s.workByPlan === true) return !onDay.some((e) => parentOf(colorKeyOf(e), s) === "仕事");
+  if (s.workByPlan === true) return !onDay.some((e) => parentOf(colorKeyOf(e), s) === workParentOf(s));
   return !isWorkWeekday(dayKey, s);
 }
 

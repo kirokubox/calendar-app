@@ -1,4 +1,4 @@
-import { PARENT_CATEGORIES } from "./constants.js";
+import { parentNamesOf, workParentOf } from "./parentLogic.js";
 import { isCommuteEvent } from "./workdayLogic.js";
 import { addDays, addMinutes, datePart, formatShortDate } from "./dateUtils.js";
 import { peopleInPeriod } from "./peopleLogic.js";
@@ -14,7 +14,7 @@ export function yearMonths(stats: ReviewStats, settings: Settings): YearMonth[] 
   const months = Array.from({ length: 12 }, (_, i): YearMonth => ({
     month: `${year}-${String(i + 1).padStart(2, "0")}`,
     total: 0,
-    parents: Object.fromEntries(PARENT_CATEGORIES.map((p) => [p, 0])) as Record<ParentCategory, number>,
+    parents: Object.fromEntries(parentNamesOf(settings).map((p) => [p, 0])) as Record<ParentCategory, number>,
     unrecorded: 0,
   }));
   for (const day of stats.perDay) {
@@ -47,7 +47,7 @@ export function yearPeople(events: CalendarEvent[], period: Period, cutoff: stri
 
 /** 週・月にも使える、仕事・通勤の除外判定。 */
 export function isRoutineEvent(event: CalendarEvent, period: Period, cutoff: string, settings: Settings): boolean {
-  return parentOf(colorKeyOf(event), settings) === "仕事" || isCommuteEvent(event, settings);
+  return parentOf(colorKeyOf(event), settings) === workParentOf(settings) || isCommuteEvent(event, settings);
 }
 
 /** 振り返りの「除く」で外す場所か：設定「場所の種類」で外すと決めた種類（初めは家・職場・移動。v2.0.0） */

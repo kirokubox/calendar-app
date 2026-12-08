@@ -1,10 +1,14 @@
 import { useRef, useState } from "react";
-import { parseGoogleImport, planGoogleImport, type ImportPlan } from "./googleImport";
+import { colorDisplayName } from "./colors";
+import { COLOR_HEX, COLOR_KEYS } from "./constants";
+import { googleColorsIn, parseGoogleImport, planGoogleImport, type GoogleImportItem, type ImportPlan } from "./googleImport";
 import { newId } from "./storage";
-import type { CalendarEvent } from "./types";
+import type { CalendarEvent, Settings } from "./types";
 
 interface Props {
   events: CalendarEvent[];
+  settings: Settings;
+  onSaveSettings: (settings: Settings) => Promise<void>;
   /** 新規・更新をまとめて1トランザクションで保存する */
   onImport: (create: CalendarEvent[], update: CalendarEvent[]) => Promise<void>;
 }
@@ -12,6 +16,7 @@ interface Props {
 interface Pending {
   fileName: string;
   plan: ImportPlan;
+  items: GoogleImportItem[];
   total: number;
   skippedCount: number;
   skipped: string[];
@@ -19,7 +24,7 @@ interface Pending {
 }
 
 /** 設定画面の「Googleカレンダーから取り込む」：プレビュー（新規・更新・変更なし・保持）→確認後に読み込む */
-export default function GoogleImportSettings({ events, onImport }: Props) {
+export default function GoogleImportSettings({ events, settings, onSaveSettings, onImport }: Props) {
   const [pending, setPending] = useState<Pending | null>(null);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
@@ -50,13 +55,30 @@ export default function GoogleImportSettings({ events, onImport }: Props) {
         setError(`このファイルは取り込めません：${result.reason}`);
         return;
       }
-      const plan = planGoogleImport(result.items, events, new Date().toISOString(), newId);
+      const plan = planGoogleImport(result.items, events, new Date().toISOString(), newId, settings.googleColorMap);
       setPending({
-        fileName: file.name, plan, total: result.items.length, skippedCount: result.skippedCount, skipped: result.skipped, duplicates: result.duplicates,
+        fileName: file.name, plan, items: result.items, total: result.items.length, skippedCount: result.skippedCount, skipped: result.skipped, duplicates: result.duplicates,
       });
     } finally {
       setBusy(false);
     }
+  };
+
+  const categoryName = (key: string) => (settings.colorLabels[key] ?? "").trim() || (key === "default" ? "色なし" : colorDisplayName(key));
+  /** 対応表を変えたら覚えておき（次の取り込みでも使う）、取り込みの中身を作り直す */
+  const changeColor = async (from: string, to: string) => {
+    if (!pending) return;
+    const map = { ...(settings.googleColorMap ?? {}) };
+    if (to === from) delete map[from];
+    else map[from] = to;
+    const next = { ...settings, googleColorMap: map };
+    try {
+      await onSaveSettings(next);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "保存できませんでした");
+      return;
+    }
+    setPending({ ...pending, plan: planGoogleImport(pending.items, events, new Date().toISOString(), newId, map) });
   };
 
   const confirm = async () => {
@@ -102,6 +124,22 @@ export default function GoogleImportSettings({ events, onImport }: Props) {
               <ul>{pending.skipped.map((s) => <li key={s}>{s}</li>)}</ul>
             </div>
           )}
+          <p><strong>色の対応</strong></p>
+          <p className="hint">Googleの色ごとに、このアプリのどのカテゴリにするかを選べます。選んだ対応は次の取り込みでも使います。</p>
+          <ul className="label-list parents-list google-color-map">
+            {googleColorsIn(pending.items).map(({ key, count }) => {
+              const to = settings.googleColorMap?.[key] ?? key;
+              return (
+                <li key={key}>
+                  <i className="dot" style={{ background: COLOR_HEX[key] }} />
+                  <span className="label-name">Googleの{key === "default" ? "色なし" : colorDisplayName(key)}（{count}件）</span>
+                  <select value={to} aria-label={`Googleの${colorDisplayName(key)}を入れるカテゴリ`} disabled={busy} onChange={(e) => void changeColor(key, e.target.value)}>
+                    {COLOR_KEYS.map((k) => <option key={k} value={k}>{categoryName(k)}</option>)}
+                  </select>
+                </li>
+              );
+            })}
+          </ul>
           {pending.duplicates > 0 && <p className="hint">同じ予定が {pending.duplicates} 件重複していたため、後のものを使います。</p>}
           <div className="inline-actions">
             <button type="button" className="primary-btn" onClick={confirm} disabled={busy || pending.plan.create.length + pending.plan.update.length === 0}>

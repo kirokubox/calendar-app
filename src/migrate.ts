@@ -1,7 +1,8 @@
 // schemaVersion 1 → 2 の移行。IndexedDBの読み込み・バックアップの復元の両方で使う純粋ロジック。
 import { cleanNames, cleanWeekdays } from "./workdayLogic.js";
 import { isRecordItems } from "./recordItems.js";
-import { COLOR_KEYS, PARENT_CATEGORIES, defaultCategoryParents, defaultSettings } from "./constants.js";
+import { COLOR_KEYS, defaultCategoryParents, defaultSettings } from "./constants.js";
+import { defaultParentDefs, readParentDefs } from "./parentLogic.js";
 import type { CalendarEvent, LastItem, MarkerPair, ParentCategory, Settings } from "./types.js";
 
 type Rec = Record<string, unknown>;
@@ -93,11 +94,13 @@ export function migrateSettings(raw: unknown): Settings {
     typeof raw.weekStartDay === "number" && Number.isInteger(raw.weekStartDay) && raw.weekStartDay >= 0 && raw.weekStartDay <= 6
       ? raw.weekStartDay
       : base.weekStartDay;
+  const parentDefs = readParentDefs(raw.parentCategories);
+  const parentNames = (parentDefs ?? defaultParentDefs()).map((p) => p.name);
   const categoryParents: Record<string, ParentCategory> = defaultCategoryParents();
   if (isRecord(raw.categoryParents)) {
     for (const key of COLOR_KEYS) {
       const v = raw.categoryParents[key];
-      if (typeof v === "string" && (PARENT_CATEGORIES as string[]).includes(v)) categoryParents[key] = v as ParentCategory;
+      if (typeof v === "string" && parentNames.includes(v)) categoryParents[key] = v;
     }
   }
   // 廃止した4日表示の設定・バックアップは、読めなくせず日表示へ移す。
@@ -122,7 +125,22 @@ export function migrateSettings(raw: unknown): Settings {
     ...workSettingsOf(raw),
     ...(isRecordItems(raw.recordItems) ? { recordItems: { ...raw.recordItems } } : {}),
     ...placeSettingsOf(raw),
+    ...parentSettingsOf(raw),
   };
+}
+
+/** 大分類とGoogleの色の対応（v2.2.0）。形の違う値は捨てる */
+export function parentSettingsOf(raw: Record<string, unknown>): Pick<Settings, "parentCategories" | "googleColorMap"> {
+  const out: Pick<Settings, "parentCategories" | "googleColorMap"> = {};
+  const defs = readParentDefs(raw.parentCategories);
+  if (defs) out.parentCategories = defs;
+  if (isRecord(raw.googleColorMap)) {
+    const keys = COLOR_KEYS as readonly string[];
+    const map: Record<string, string> = {};
+    for (const [k, v] of Object.entries(raw.googleColorMap)) if (keys.includes(k) && typeof v === "string" && keys.includes(v)) map[k] = v;
+    out.googleColorMap = map;
+  }
+  return out;
 }
 
 /** 目安の日数：1以上の整数だけ残す。それ以外は目安なし */

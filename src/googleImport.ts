@@ -71,6 +71,23 @@ export function parseGoogleImport(value: unknown): ParseImportResult {
   return { ok: true, items: [...byId.values()], skipped, skippedCount, duplicates };
 }
 
+/**
+ * Googleの色 → このアプリの色（v2.2.0、`14` §5-1 問5）。対応表に無い色はそのまま。
+ * 色キーは "default"（色指定なし）と "1"〜"11"。
+ */
+export function mapGoogleColor(colorId: string | null, map: Record<string, string> = {}): string | null {
+  const to = map[colorId ?? "default"];
+  if (to === undefined) return colorId;
+  return to === "default" ? null : to;
+}
+
+/** 取り込むファイルに出てくるGoogleの色と件数（色キーの順） */
+export function googleColorsIn(items: GoogleImportItem[]): Array<{ key: string; count: number }> {
+  const counts = new Map<string, number>();
+  for (const item of items) counts.set(item.colorId ?? "default", (counts.get(item.colorId ?? "default") ?? 0) + 1);
+  return ["default", ...COLOR_IDS].filter((k) => counts.has(k)).map((key) => ({ key, count: counts.get(key)! }));
+}
+
 /** 取り込み内容がアプリ側のイベントと同じか（取り込みが決める項目だけを比べる） */
 function sameContent(e: CalendarEvent, item: GoogleImportItem): boolean {
   const place = item.location !== null ? [item.location] : [];
@@ -104,11 +121,12 @@ export interface ImportPlan {
  * 既存イベントとの照合（googleEventId）。
  * 新規＝種別不明・source=google で作る／更新＝取り込み内容で上書き／変更なし／保持＝アプリで編集済みなので触らない。
  */
-export function planGoogleImport(items: GoogleImportItem[], existing: CalendarEvent[], stamp: string, newId: () => string): ImportPlan {
+export function planGoogleImport(items: GoogleImportItem[], existing: CalendarEvent[], stamp: string, newId: () => string, colorMap: Record<string, string> = {}): ImportPlan {
   const byGoogleId = new Map<string, CalendarEvent>();
   for (const e of existing) if (e.googleEventId !== null) byGoogleId.set(e.googleEventId, e);
   const plan: ImportPlan = { create: [], update: [], unchanged: 0, kept: 0 };
-  for (const item of items) {
+  for (const raw of items) {
+    const item = { ...raw, colorId: mapGoogleColor(raw.colorId, colorMap) };
     const found = byGoogleId.get(item.googleEventId);
     const fields = {
       title: item.title,

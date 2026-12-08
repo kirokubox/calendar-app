@@ -1,8 +1,10 @@
-import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from "react";
 import AutoGrowTextarea from "./AutoGrowTextarea";
 import { persistMessage } from "./platform";
 import { backupFileName, buildBackup, summarizeBackup, validateBackup, type BackupSummary } from "./backup";
-import { APP_VERSION, COLOR_HEX, COLOR_IDS, PARENT_CATEGORIES } from "./constants";
+import { APP_VERSION, COLOR_HEX, COLOR_IDS } from "./constants";
+import ParentSettings from "./ParentSettings";
+import { parentNamesOf } from "./parentLogic";
 import { colorDisplayName } from "./colors";
 import { dateKeyOf, isDateKey, parseDateKey, timePart, toLocal, weekdayName } from "./dateUtils";
 import AiMarkdownSettings from "./AiMarkdownSettings";
@@ -70,7 +72,7 @@ const IcsImportSettings = lazy(() => import("./IcsImportSettings"));
 type SettingScreen = "home" | "items" | "places" | "start" | "week" | "plan" | "labels" | "parents" | "bedtime" | "work" | "last" | "markers" | "recurrence" | "ai" | "ics" | "icsImport" | "google" | "backup" | "about";
 const SCREEN_TITLE: Record<SettingScreen, string> = {
   home: "設定", items: "記録する項目", places: "場所の種類", start: "起動時の表示", week: "週の始まり", plan: "予定だけモード",
-  labels: "カテゴリ（色ごとの名前）", parents: "大分類の割り当て", bedtime: "就寝予定の時刻", work: "仕事と休み",
+  labels: "カテゴリ（色ごとの名前）", parents: "大分類", bedtime: "就寝予定の時刻", work: "仕事と休み",
   last: "前回からの日数", markers: "マーカー", recurrence: "繰り返し", ai: "AI用の書き出し", ics: "ほかのカレンダーへ書き出し",
   icsImport: "ほかのカレンダーから取り込み", google: "従来形式の取り込み", backup: "バックアップ", about: "このアプリについて",
 };
@@ -129,8 +131,6 @@ export default function SettingsView({
 }: Props) {
   const [labels, setLabels] = useState<Record<string, string>>({ ...settings.colorLabels });
   const [labelMessage, setLabelMessage] = useState("");
-  const [parents, setParents] = useState<Record<string, ParentCategory>>({ ...settings.categoryParents });
-  const [parentMessage, setParentMessage] = useState("");
   const [weekMessage, setWeekMessage] = useState("");
   const [startMessage, setStartMessage] = useState("");
   const [planOnlyMessage, setPlanOnlyMessage] = useState("");
@@ -146,6 +146,16 @@ export default function SettingsView({
   /** 復元のたびに増やし、「前回の一覧」の編集中の内容を読み直す */
   const [restoreCount, setRestoreCount] = useState(0);
   const [screen, setScreen] = useState<SettingScreen>(initialScreen);
+  // 中の画面は上から開き、一覧へ戻ると元の位置に戻る（v2.2.0。`00_共通/25` 2-2 動きの決まり①）
+  const bodyRef = useRef<HTMLDivElement>(null);
+  const homeScroll = useRef(0);
+  const prevScreen = useRef<SettingScreen>(initialScreen);
+  useLayoutEffect(() => {
+    const el = bodyRef.current;
+    if (!el || prevScreen.current === screen) return;
+    el.scrollTop = screen === "home" ? homeScroll.current : 0;
+    prevScreen.current = screen;
+  }, [screen]);
   const [itemsMessage, setItemsMessage] = useState("");
   const items = recordItemsOf(settings);
   const toggleItem = (key: RecordItemKey, on: boolean) => {
@@ -182,16 +192,7 @@ export default function SettingsView({
     setBusy(false);
   };
 
-  const saveParents = async () => {
-    setBusy(true);
-    try {
-      await onSaveSettings({ ...settings, categoryParents: parents });
-      setParentMessage("保存しました");
-    } catch (e) {
-      setParentMessage(e instanceof Error ? e.message : "保存できませんでした");
-    }
-    setBusy(false);
-  };
+
 
   const changeWeekStart = async (day: number) => {
     setBusy(true);
@@ -292,7 +293,6 @@ export default function SettingsView({
     try {
       await onRestore(pending.backup, pending.sourceVersion, pending.photos);
       setLabels({ ...pending.backup.settings.colorLabels });
-      if (pending.sourceVersion === 2) setParents({ ...pending.backup.settings.categoryParents });
       const restoredSettings = pending.sourceVersion === 2 ? pending.backup.settings : settings;
       setWeekdayBedtime(restoredSettings.weekdayBedtime ?? "");
       setHolidayBedtime(restoredSettings.holidayBedtime ?? "");
@@ -320,7 +320,7 @@ export default function SettingsView({
         </div>
       </header>
 
-      <div className="settings-body">
+      <div className="settings-body" ref={bodyRef} onScroll={(e) => { if (screen === "home") homeScroll.current = e.currentTarget.scrollTop; }}>
         {screen === "home" && <>
           <section className="settings-menu"><h2>表示</h2>
             <SettingRow label="起動時の表示" value={{ day: "日", week: "週", month: "月" }[settings.startView]} onClick={() => setScreen("start")} />
@@ -335,7 +335,7 @@ export default function SettingsView({
           <section className="settings-menu"><h2>記録</h2>
             <SettingRow label="記録する項目" value={recordItemsSummary(items)} onClick={() => setScreen("items")} />
             <SettingRow label="カテゴリ（色ごとの名前）" onClick={() => setScreen("labels")} />
-            <SettingRow label="大分類の割り当て" onClick={() => setScreen("parents")} />
+            <SettingRow label="大分類" value={`${parentNamesOf(settings).length}つ`} onClick={() => setScreen("parents")} />
             <SettingRow label="就寝予定の時刻" value={`仕事前 ${settings.weekdayBedtime ?? "未設定"}・休日前 ${settings.holidayBedtime ?? "未設定"}`} onClick={() => setScreen("bedtime")} />
             <SettingRow label="仕事と休み" value={workSummary(settings)} onClick={() => setScreen("work")} />
             <SettingRow label="前回からの日数の項目" onClick={() => setScreen("last")} />
@@ -377,28 +377,7 @@ export default function SettingsView({
           </div>
         </section>}
 
-        {screen === "parents" && <section>
-          <p className="hint">色ごとに、振り返りで使う大分類（睡眠・生活・仕事・自由時間・その他）を選びます。</p>
-          <ul className="label-list parents-list">
-            {rows.map((r) => (
-              <li key={r.key}>
-                <i className="dot" style={{ background: COLOR_HEX[r.key] }} />
-                <span className="label-name">{(labels[r.key] ?? "").trim() || r.name}</span>
-                <select
-                  value={parents[r.key] ?? "その他"}
-                  aria-label={`${r.name}の大分類`}
-                  onChange={(e) => { setParents({ ...parents, [r.key]: e.target.value as ParentCategory }); setParentMessage(""); }}
-                >
-                  {PARENT_CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
-                </select>
-              </li>
-            ))}
-          </ul>
-          <div className="inline-actions">
-            <button type="button" className="primary-btn" onClick={saveParents} disabled={busy}>大分類を保存</button>
-            {parentMessage && <span className="hint">{parentMessage}</span>}
-          </div>
-        </section>}
+        {screen === "parents" && <ParentSettings settings={settings} onSaveSettings={onSaveSettings} />}
 
         {screen === "items" && <section>
           <p className="hint">タイトル・時刻・カテゴリ・メモはいつも記録します。オンにした項目は入力シートに並び、振り返りにも節が出ます。オフにしても、これまでの記録は消えません。</p>
@@ -464,7 +443,7 @@ export default function SettingsView({
         {screen === "ics" && <IcsExportSettings events={events} />}
 
         {screen === "icsImport" && <Suspense fallback={<p className="hint">読み込んでいます…</p>}><IcsImportSettings events={events} onImport={onImportGoogle} /></Suspense>}
-        {screen === "google" && <GoogleImportSettings events={events} onImport={onImportGoogle} />}
+        {screen === "google" && <GoogleImportSettings events={events} settings={settings} onSaveSettings={onSaveSettings} onImport={onImportGoogle} />}
 
         {screen === "backup" && <section>
           <p className="hint">現在 {events.length} 件の予定・実績、{nagara.length} 件のながら・場所、{markers.length} 件のマーカーがあります。</p>

@@ -1,6 +1,6 @@
 import type { ParentCategory, PlaceKind, Settings } from "./types.js";
 
-export const APP_VERSION = "2.1.0";
+export const APP_VERSION = "2.2.0";
 export const BACKUP_APP_NAME = "calendar-app";
 export const PHOTO_MAX_EDGE = 1200;
 export const THUMB_MAX_EDGE = 360;
@@ -31,8 +31,6 @@ export const WEEK_HOUR_HEIGHT = 40;
 /** 日表示の右端のセッションレーンの幅（px） */
 export const LANE_WIDTH = 30;
 
-export const PARENT_CATEGORIES: ParentCategory[] = ["睡眠", "生活", "仕事", "自由時間", "その他"];
-
 /** 色キー（"default" と "1"〜"11"）の一覧 */
 export const COLOR_KEYS = ["default", ...COLOR_IDS] as const;
 
@@ -48,16 +46,6 @@ export function defaultCategoryParents(): Record<string, ParentCategory> {
   parents["9"] = "自由時間";
   return parents;
 }
-
-/** 振り返りの円グラフ用：親カテゴリの色（評価を連想させない中立色） */
-export const PARENT_COLORS: Record<string, string> = {
-  睡眠: "#5C6BC0",
-  生活: "#26A69A",
-  仕事: "#EF5350",
-  自由時間: "#FFB300",
-  その他: "#8D6E63",
-  未記録: "#B0BEC5",
-};
 
 export const DB_SCHEMA_VERSION = 2;
 

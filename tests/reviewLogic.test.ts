@@ -119,8 +119,8 @@ test("親カテゴリ・色カテゴリの階層と、空名の表示", () => {
   const bar = barSeries(s, { type: "parent", name: "睡眠" }, settings);
   assert.equal(bar[1].minutes, 480);
   assert.equal(barSeries(s, { type: "color", key: "default" }, settings)[1].minutes, 120);
-  assert.deepEqual(parseBarTarget(barTargetId({ type: "parent", name: "仕事" })), { type: "parent", name: "仕事" });
-  assert.deepEqual(parseBarTarget("color:7"), { type: "color", key: "7" });
+  assert.deepEqual(parseBarTarget(barTargetId({ type: "parent", name: "仕事" }), defaultSettings()), { type: "parent", name: "仕事" });
+  assert.deepEqual(parseBarTarget("color:7", defaultSettings()), { type: "color", key: "7" });
 });
 
 test("前期間との差：今期・前期・差", () => {

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { PointerEvent } from "react";
-import { COLOR_KEYS, PARENT_CATEGORIES, PARENT_COLORS } from "./constants";
+import { COLOR_KEYS } from "./constants";
+import { parentColorOf, parentNamesOf } from "./parentLogic";
 import { formatShortDate } from "./dateUtils";
 import { displayTitle } from "./eventLogic";
 import { Icon } from "./Icon";
@@ -12,7 +13,7 @@ import { placeReviewHiddenOf } from "./placeLogic";
 import { PieChart, StackedBarChart, StackedDetailPanel, type PieSlice } from "./ReviewCharts";
 import { availableReviewSections, hiddenReviewSections, isReviewSectionVisible, moveReviewSection, reviewSectionOrder, REVIEW_SECTIONS } from "./reviewSections";
 import {
-  DEFAULT_BAR_TARGET, barTargetId, buildBreakdown, minutesPerDay, buildDiffRows, categoryName, computeReview, formatDuration, formatPercent, formatShare,
+  defaultBarTarget, barTargetId, buildBreakdown, minutesPerDay, buildDiffRows, categoryName, computeReview, formatDuration, formatPercent, formatShare,
   detailColor, equivalentPreviousCutoff, formatSigned, parentOf, periodCutoff, periodLabel, periodOf, planOnlyReviewEvents, shiftPeriod, stackedBarSeries,
   unconfirmedInPeriod, type BarTarget, type PeriodKind,
 } from "./reviewLogic";
@@ -54,7 +55,7 @@ export default function ReviewView({ events, nagara, markers, activeSleep = null
   const [drill, setDrill] = useState<ParentCategory | null>(null);
   // 時間構成の3段目（v1.13.0）：大分類の中で押したカテゴリ（色キー）
   const [drillCat, setDrillCat] = useState<string | null>(null);
-  const [target, setTarget] = useState<BarTarget>(DEFAULT_BAR_TARGET);
+  const [target, setTarget] = useState<BarTarget>(() => defaultBarTarget(settings));
   const [openTravel, setOpenTravel] = useState<string | null>(null);
   const [openTime, setOpenTime] = useState<string | null>(null);
   const [showAllTimes, setShowAllTimes] = useState(false);
@@ -141,8 +142,8 @@ export default function ReviewView({ events, nagara, markers, activeSleep = null
     : drilled
     ? drilled.children.map((c) => ({ key: c.key, label: c.name, value: c.minutes, color: c.color }))
     : [
-        ...breakdown.parents.map((p) => ({ key: p.name, label: p.name, value: p.minutes, color: PARENT_COLORS[p.name] })),
-        { key: "未記録", label: unrecordedLabel, value: breakdown.unrecorded.minutes, color: PARENT_COLORS["未記録"] },
+        ...breakdown.parents.map((p) => ({ key: p.name, label: p.name, value: p.minutes, color: parentColorOf(p.name, settings) })),
+        { key: "未記録", label: unrecordedLabel, value: breakdown.unrecorded.minutes, color: parentColorOf("未記録", settings) },
       ];
 
   const nameOf = (key: string) => (key === "none" ? "主行動なし" : categoryName(key, settings));
@@ -218,17 +219,17 @@ export default function ReviewView({ events, nagara, markers, activeSleep = null
           <h2>12か月の時間構成</h2>
           <div className="year-months">
             {months.map((m) => <button type="button" key={m.month} className="year-month" onClick={() => onChange("month", `${m.month}-01`)} aria-label={`${Number(m.month.slice(5))}月の振り返りへ`}>
-              <span className="year-month-bar">{[...PARENT_CATEGORIES, "未記録" as const].map((name) => {
+              <span className="year-month-bar">{[...parentNamesOf(settings), "未記録"].map((name) => {
                 const minutes = name === "未記録" ? m.unrecorded : m.parents[name];
-                return <i key={name} title={`${name === "未記録" ? unrecordedLabel : name} ${formatDuration(minutes)}`} style={{ height: `${m.total ? minutes / m.total * 100 : 0}%`, background: PARENT_COLORS[name] }} />;
+                return <i key={name} title={`${name === "未記録" ? unrecordedLabel : name} ${formatDuration(minutes)}`} style={{ height: `${m.total ? minutes / m.total * 100 : 0}%`, background: parentColorOf(name, settings) }} />;
               })}</span>
               <span>{Number(m.month.slice(5))}月</span>
             </button>)}
           </div>
           {/* 凡例（v1.5.0。推移グラフの凡例と同じ見た目） */}
           <div className="stack-legend year-legend">
-            {[...PARENT_CATEGORIES, "未記録" as const].map((name) => (
-              <span key={name}><i style={{ background: PARENT_COLORS[name] }} />{name === "未記録" ? unrecordedLabel : name}</span>
+            {[...parentNamesOf(settings), "未記録"].map((name) => (
+              <span key={name}><i style={{ background: parentColorOf(name, settings) }} />{name === "未記録" ? unrecordedLabel : name}</span>
             ))}
           </div>
           <p className="hint">月を押すと、その月の振り返りを開きます。未来の月には時間を入れません。</p>
@@ -264,7 +265,7 @@ export default function ReviewView({ events, nagara, markers, activeSleep = null
                   ...breakdown.parents.map((p) => (
                     <li key={p.name}>
                       <button type="button" className="share-btn" onClick={() => openParent(p.name)} aria-label={`${p.name}の内訳を見る`}>
-                        <i className="dot" style={{ background: PARENT_COLORS[p.name] }} />
+                        <i className="dot" style={{ background: parentColorOf(p.name, settings) }} />
                         <span className="share-name">{p.name}</span>
                         <span className="share-val"><span className="nw">{formatShare(p.minutes, total)}</span></span>
                         <span className="share-chev"><Icon name="chevron-right" size={16} /></span>
@@ -273,7 +274,7 @@ export default function ReviewView({ events, nagara, markers, activeSleep = null
                   )),
                   <li key="未記録" className="unrecorded">
                     <span className="share-row">
-                      <i className="dot" style={{ background: PARENT_COLORS["未記録"] }} />
+                      <i className="dot" style={{ background: parentColorOf("未記録", settings) }} />
                       <span className="share-name">{unrecordedLabel}</span>
                       <span className="share-val"><span className="nw">{formatShare(breakdown.unrecorded.minutes, total)}</span></span>
                     </span>
@@ -292,7 +293,7 @@ export default function ReviewView({ events, nagara, markers, activeSleep = null
           {/* v1.10.0：大分類ごとの横棒（v1.15.0：押すとカテゴリの棒）。枠＝前期、塗り＝今期、はみ出た斜線＝増えた分。変化の大きい順 */}
           <ul className="diff-bars">
             {bars.map((b) => {
-              const color = PARENT_COLORS[b.name] ?? PARENT_COLORS["その他"];
+              const color = parentColorOf(b.name, settings);
               const label = b.name === "未記録" ? unrecordedLabel : b.name;
               const open = openDiff === b.name && b.children.length > 0;
               return (
@@ -341,7 +342,7 @@ export default function ReviewView({ events, nagara, markers, activeSleep = null
           <div className="trend-target">
             {/* 標準の選択欄をやめ、押して選ぶチップにした（v1.3.0）。1段目で大分類、2段目でその中のカテゴリを選ぶ（カテゴリを選ぶと細分類を積み上げる。v1.13.0） */}
             <div className="filter-chips" role="group" aria-label="棒グラフの対象">
-              {PARENT_CATEGORIES.map((p) => (
+              {parentNamesOf(settings).map((p) => (
                 <button key={p} type="button" className={selectedParent === p ? "on" : ""} aria-pressed={selectedParent === p} onClick={() => setTarget({ type: "parent", name: p })}>{p}</button>
               ))}
               <button type="button" className={target.type === "people" ? "on" : ""} aria-pressed={target.type === "people"} onClick={() => setTarget({ type: "people" })}>人</button>

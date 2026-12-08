@@ -49,6 +49,7 @@ import WeekView from "./WeekView";
 import { mergeById, settingsForRestore } from "./backup";
 import { deriveRecordItems, recordItemsOf } from "./recordItems";
 import { migratePlaceSettings, renamePlaceKind } from "./placeLogic";
+import { parentOf, sleepParentOf } from "./parentLogic";
 import type { ActiveSleep, BackupFile, CalendarEvent, ColorId, Marker, Nagara, PlanRevision, RecurrenceRule, Settings, StartView, StoredPhoto } from "./types";
 
 type ViewMode = StartView;
@@ -73,9 +74,9 @@ const VIEW_HOUR_HEIGHT: Record<ViewMode, number> = { day: HOUR_HEIGHT, week: WEE
 const TOAST_MS = 9000;
 const EMPTY_QUERY: SearchQuery = { text: "", field: "all", from: "", to: "", kind: "all" };
 
-/** 睡眠の記録に使う色：親カテゴリが「睡眠」の色（無ければ色1） */
+/** 睡眠の記録に使う色：大分類が睡眠の役割の色（無ければ色1。v2.2.0で名前を変えられるので役割で探す） */
 function sleepColorId(settings: Settings): ColorId {
-  const key = COLOR_KEYS.find((k) => settings.categoryParents[k] === "睡眠") ?? "1";
+  const key = COLOR_KEYS.find((k) => parentOf(k, settings) === sleepParentOf(settings)) ?? "1";
   return key === "default" ? null : key;
 }
 

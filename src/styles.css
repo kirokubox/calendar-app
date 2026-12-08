@@ -799,3 +799,7 @@ button.entry-row:active { background: var(--kb-surface-2); }
 @media (max-width: 359px) {
   .entry-rows > .date-time-row { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); padding-top: var(--kb-space-2); }
 }
+/* v2.2.0 大分類の設定：名前の前にグラフの色の丸 */
+.parent-dot { display: inline-block; width: 12px; height: 12px; border-radius: 50%; margin-right: 8px; vertical-align: -1px; }
+.preview .google-color-map { margin-top: 0; }
+.parents-list select { flex: 0 0 auto; max-width: 55%; }

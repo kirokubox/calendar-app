@@ -149,7 +149,16 @@ export interface ActiveSleep {
 
 export type StartView = "day" | "week" | "month";
 
-export type ParentCategory = "睡眠" | "生活" | "仕事" | "自由時間" | "その他";
+/** 大分類の名前（v2.2.0から自分で作れる。並びと役割は Settings.parentCategories） */
+export type ParentCategory = string;
+
+/** 大分類の定義（v2.2.0）。role の付いた睡眠・仕事は消せない（名前は変えられる） */
+export interface ParentDef {
+  name: string;
+  /** 振り返りのグラフの色 */
+  color: string;
+  role?: "sleep" | "work";
+}
 
 export interface Settings {
   schemaVersion: 2;
@@ -199,6 +208,10 @@ export interface Settings {
   placeKindMap?: Record<string, string>;
   /** 振り返りの人・場所で「除く」を選んだときに外す場所の種類（v2.0.0。無い＝家・職場・移動） */
   placeReviewHidden?: string[];
+  /** 大分類の並び・名前・色・役割（v2.2.0）。無い＝初めの5つ（睡眠・生活・仕事・自由時間・その他） */
+  parentCategories?: ParentDef[];
+  /** Googleから取り込むときの色の対応。Googleの色キー → このアプリの色キー（v2.2.0。無い色はそのまま） */
+  googleColorMap?: Record<string, string>;
 }
 
 /** 記録する項目のオン・オフ。オフの項目は入力欄と振り返りの節を出さない（記録は消さない） */

@@ -1,6 +1,6 @@
 // 振り返り（集計）の純粋ロジック：期間・主行動の等分スイープ・未記録・前期間差・棒グラフ・ながら交差・書式。
 import { colorDisplayName } from "./colors.js";
-import { PARENT_CATEGORIES } from "./constants.js";
+import { parentNamesOf, parentOf, sleepParentOf } from "./parentLogic.js";
 import { isHoliday } from "./holidays.js";
 import { addDays, addMonths, diffDays, formatMonthLabel, formatShortDate, startOfMonth, startOfWeek, toLocal } from "./dateUtils.js";
 import { titleTokens } from "./eventLogic.js";
@@ -80,9 +80,8 @@ export function categoryName(key: string, settings: Settings): string {
   return `他の色（${colorDisplayName(key)}）`;
 }
 
-export function parentOf(key: string, settings: Settings): ParentCategory {
-  return settings.categoryParents[key] ?? "その他";
-}
+/** カテゴリ（色キー）の大分類。本体は parentLogic（v2.2.0で自分で作れるようにした） */
+export { parentOf };
 
 // ---------- 集計 ----------
 
@@ -505,7 +504,7 @@ export function buildBreakdown(stats: ReviewStats, settings: Settings): Breakdow
   const catColors = categoryColors(stats, settings);
   const detColors = detailColors(stats);
   const days = dayCounts(stats);
-  const parents: BreakdownParent[] = PARENT_CATEGORIES.map((name) => ({ name, minutes: 0, ratio: 0, children: [] }));
+  const parents: BreakdownParent[] = parentNamesOf(settings).map((name) => ({ name, minutes: 0, ratio: 0, children: [] }));
   const byName = new Map(parents.map((p) => [p.name as string, p]));
   const cats = new Map<string, BreakdownChild>();
   for (const k of liveDetailKeys(stats)) {
@@ -515,7 +514,7 @@ export function buildBreakdown(stats: ReviewStats, settings: Settings): Breakdow
     if (!cat) {
       cat = { key: colorKey, name: categoryName(colorKey, settings), minutes: 0, days: days.byColor.get(colorKey) ?? 0, ratio: 0, parentRatio: 0, color: catColors.get(colorKey) ?? DETAIL_PALETTE[0], details: [] };
       cats.set(colorKey, cat);
-      (byName.get(parentOf(colorKey, settings)) ?? byName.get("その他")!).children.push(cat);
+      byName.get(parentOf(colorKey, settings))!.children.push(cat);
     }
     cat.minutes += minutes;
     const name = detailNameOf(k);
@@ -577,7 +576,7 @@ export function buildDiffRows(cur: ReviewStats, prev: ReviewStats, settings: Set
     cats.set(colorKey, c);
   }
   const rows: DiffRow[] = [];
-  for (const parent of PARENT_CATEGORIES) {
+  for (const parent of parentNamesOf(settings)) {
     const kids = [...cats]
       .filter(([key]) => parentOf(key, settings) === parent)
       .map(([key, x]) => ({ key, name: categoryName(key, settings), ...x }))
@@ -602,17 +601,20 @@ export function buildDiffRows(cur: ReviewStats, prev: ReviewStats, settings: Set
 
 export type BarTarget = { type: "parent"; name: ParentCategory } | { type: "color"; key: string } | { type: "people" };
 
-export const DEFAULT_BAR_TARGET: BarTarget = { type: "parent", name: "睡眠" };
+/** 棒グラフの初めの対象：睡眠の役割の大分類 */
+export function defaultBarTarget(settings: Settings): BarTarget {
+  return { type: "parent", name: sleepParentOf(settings) };
+}
 
 export function barTargetId(t: BarTarget): string {
   return t.type === "parent" ? `parent:${t.name}` : t.type === "color" ? `color:${t.key}` : "people";
 }
 
-export function parseBarTarget(id: string): BarTarget {
+export function parseBarTarget(id: string, settings: Settings): BarTarget {
   if (id === "people") return { type: "people" };
   if (id.startsWith("color:")) return { type: "color", key: id.slice(6) };
   const name = id.slice(7);
-  return { type: "parent", name: (PARENT_CATEGORIES as string[]).includes(name) ? (name as ParentCategory) : "睡眠" };
+  return parentNamesOf(settings).includes(name) ? { type: "parent", name } : defaultBarTarget(settings);
 }
 
 /** 日ごとの分（主行動のみ。ながらは含めない） */
