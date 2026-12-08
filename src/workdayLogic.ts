@@ -29,9 +29,24 @@ export function isWorkWeekday(dayKey: string, s: Settings): boolean {
   return !(holidaysOffOf(s) && isHoliday(dayKey));
 }
 
-/** 休みの役目の細分類（有休など）を持つ、仕事の色の記録か */
+/**
+ * 記録が役目の名前（休み・通勤）に当たるか。細分類（「・」区切り）か題名のどちらかが名前と同じなら当たり
+ * （v1.14.0。細分類を入れない人にも働くように、題名でも見る）
+ */
+export function matchesRoleName(e: Pick<CalendarEvent, "title" | "subcategory">, names: readonly string[]): boolean {
+  const subs = (e.subcategory ?? "").split("・").map((x) => x.trim()).filter((x) => x !== "");
+  const title = (e.title ?? "").trim();
+  return names.some((n) => subs.includes(n) || title === n);
+}
+
+/** 休みの役目の名前（有休など）の、仕事のカテゴリの記録か */
 export function isLeaveEvent(e: CalendarEvent, s: Settings): boolean {
-  return typeof e.subcategory === "string" && leaveSubcategoriesOf(s).includes(e.subcategory) && parentOf(colorKeyOf(e), s) === "仕事";
+  return matchesRoleName(e, leaveSubcategoriesOf(s)) && parentOf(colorKeyOf(e), s) === "仕事";
+}
+
+/** 通勤の役目の名前の記録か（細分類か題名） */
+export function isCommuteEvent(e: CalendarEvent, s: Settings): boolean {
+  return matchesRoleName(e, commuteSubcategoriesOf(s));
 }
 
 /**

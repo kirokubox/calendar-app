@@ -1,9 +1,9 @@
 import { MOVING_PLACE, PARENT_CATEGORIES } from "./constants.js";
-import { hasCommuteSubcategory } from "./workdayLogic.js";
+import { isCommuteEvent } from "./workdayLogic.js";
 import { addDays, addMinutes, datePart, formatShortDate } from "./dateUtils.js";
 import { peopleInPeriod } from "./peopleLogic.js";
 import { parsePlace } from "./placeLogic.js";
-import { colorKeyOf, computeReview, eventSubcategories, isMainEvent, parentOf, reviewNagaraInterval, type Period, type ReviewStats, type StackedDay, type StackedSegment } from "./reviewLogic.js";
+import { colorKeyOf, computeReview, isMainEvent, parentOf, reviewNagaraInterval, type Period, type ReviewStats, type StackedDay, type StackedSegment } from "./reviewLogic.js";
 import type { CalendarEvent, Nagara, ParentCategory, Settings } from "./types.js";
 
 export type YearMonth = { month: string; total: number; parents: Record<ParentCategory, number>; unrecorded: number };
@@ -47,7 +47,7 @@ export function yearPeople(events: CalendarEvent[], period: Period, cutoff: stri
 
 /** 週・月にも使える、仕事・通勤の除外判定。 */
 export function isRoutineEvent(event: CalendarEvent, period: Period, cutoff: string, settings: Settings): boolean {
-  return parentOf(colorKeyOf(event), settings) === "仕事" || hasCommuteSubcategory(eventSubcategories(event, period, cutoff), settings);
+  return parentOf(colorKeyOf(event), settings) === "仕事" || isCommuteEvent(event, settings);
 }
 
 export function isRoutinePlace(label: string): boolean {

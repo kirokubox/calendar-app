@@ -4,7 +4,7 @@ import { bedtimeSummary } from "../src/bedtimeLogic.js";
 import { defaultSettings } from "../src/constants.js";
 import { eventDefaults, migrateSettings } from "../src/migrate.js";
 import type { CalendarEvent } from "../src/types.js";
-import { hasCommuteSubcategory, isOffDay } from "../src/workdayLogic.js";
+import { hasCommuteSubcategory, isCommuteEvent, isOffDay, matchesRoleName } from "../src/workdayLogic.js";
 
 const STAMP = "2026-12-01T00:00:00.000Z";
 
@@ -32,7 +32,7 @@ test("仕事の曜日・祝日・休みの細分類を設定で変えられる�
   const yukyu = ev("有休", "2026-11-26T09:00", "2026-11-26T18:00", { colorId: "11", subcategory: "有休" });
   assert.equal(isOffDay("2026-11-26", [yukyu], s), true);
   // 「休暇」はもう休みの役目ではない
-  assert.equal(isOffDay("2026-11-26", [{ ...yukyu, subcategory: "休暇" }], s), false);
+  assert.equal(isOffDay("2026-11-26", [{ ...yukyu, title: "仕事", subcategory: "休暇" }], s), false);
 });
 
 test("仕事の予定で決める：仕事の色の予定がある日だけ仕事の日（v1.3.0）", () => {
@@ -73,4 +73,15 @@ test("保存済みの色の名前は、一般向けの既定の名前で上書�
   const fresh = defaultSettings().colorLabels;
   assert.equal(fresh["2"], "人と過ごす");
   assert.equal(fresh["5"], "");
+});
+
+test("休み・通勤の名前は、細分類か題名のどちらかに当たればよい（v1.14.0）", () => {
+  const s = defaultSettings();
+  assert.equal(matchesRoleName({ title: "通勤", subcategory: "" }, ["通勤"]), true);
+  assert.equal(matchesRoleName({ title: "電車", subcategory: "移動・通勤" }, ["通勤"]), true);
+  assert.equal(matchesRoleName({ title: "通勤の本", subcategory: "" }, ["通勤"]), false, "題名は全体が同じときだけ");
+  assert.equal(isCommuteEvent(ev("通勤", "2026-12-08T08:00", "2026-12-08T09:00"), s), true);
+  // 細分類を入れない人：題名「休暇」の仕事のカテゴリの記録で、その日は休み
+  const leave = ev("休暇", "2026-12-08T09:00", "2026-12-08T18:00", { colorId: "11", kind: "actual" });
+  assert.equal(isOffDay("2026-12-08", [leave], s), true);
 });
