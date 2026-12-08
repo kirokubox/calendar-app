@@ -160,7 +160,7 @@ export function snapshotOf(e: CalendarEvent): PlanSnapshot {
 }
 
 export const SNAPSHOT_LABELS: Record<keyof PlanSnapshot, string> = {
-  title: "タイトル", start: "開始", end: "終了", allDay: "終日", colorId: "色", people: "人", places: "場所", memo: "メモ", subcategory: "区分", status: "状態", cancelReason: "中止理由",
+  title: "タイトル", start: "開始", end: "終了", allDay: "終日", colorId: "色", people: "人", places: "場所", memo: "メモ", subcategory: "細分類", status: "状態", cancelReason: "中止理由",
 };
 
 function same(a: unknown, b: unknown): boolean {

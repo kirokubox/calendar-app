@@ -305,7 +305,7 @@ export default function ReviewView({ events, nagara, markers, activeSleep = null
           {showDiffTable && <div className="table-scroll">
             <table className="data-table">
               <thead>
-                <tr><th>区分</th><th>今期</th><th>前期</th><th>差</th></tr>
+                <tr><th>大分類</th><th>今期</th><th>前期</th><th>差</th></tr>
               </thead>
               <tbody>
                 {diffRows.map((r, i) => (
@@ -405,12 +405,12 @@ export default function ReviewView({ events, nagara, markers, activeSleep = null
 
         {visible("place") && <section style={{ order: sectionOrder.indexOf("place") + 1 }}>
           <h2>場所</h2>
-          <h3>場所の大分類ごとの時間</h3>
-          <p className="hint">入力で選んだ大分類でまとめます（家・職場・移動は自動）。</p>
+          <h3>場所の種類ごとの時間</h3>
+          <p className="hint">入力で選んだ場所の種類でまとめます（家・職場・移動は自動）。</p>
           {stats.placeKindTotals.length === 0 ? <p className="hint">この期間の場所はありません。</p> : (
             <div className="table-scroll">
               <table className="data-table">
-                <thead><tr><th>大分類</th><th>その大分類だけ</th><th>複数のうち</th></tr></thead>
+                <thead><tr><th>場所の種類</th><th>その種類だけ</th><th>複数のうち</th></tr></thead>
                 <tbody>
                   {stats.placeKindTotals.map((p) => (
                     <tr key={p.label}>

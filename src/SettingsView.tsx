@@ -63,7 +63,7 @@ const IcsImportSettings = lazy(() => import("./IcsImportSettings"));
 type SettingScreen = "home" | "start" | "week" | "plan" | "labels" | "parents" | "bedtime" | "work" | "last" | "markers" | "recurrence" | "ai" | "ics" | "icsImport" | "google" | "backup" | "about";
 const SCREEN_TITLE: Record<SettingScreen, string> = {
   home: "設定", start: "起動時の表示", week: "週の始まり", plan: "予定だけモード",
-  labels: "色とカテゴリ名", parents: "親カテゴリの割り当て", bedtime: "就寝予定の時刻", work: "仕事と休み",
+  labels: "カテゴリ（色ごとの名前）", parents: "大分類の割り当て", bedtime: "就寝予定の時刻", work: "仕事と休み",
   last: "前回からの日数", markers: "マーカー", recurrence: "繰り返し", ai: "AI用の書き出し", ics: "ほかのカレンダーへ書き出し",
   icsImport: "ほかのカレンダーから取り込み", google: "従来形式の取り込み", backup: "バックアップ", about: "このアプリについて",
 };
@@ -307,8 +307,8 @@ export default function SettingsView({
             {planOnlyMessage && <p className="settings-foot" role="alert">{planOnlyMessage}</p>}
           </section>
           <section className="settings-menu"><h2>記録</h2>
-            <SettingRow label="色とカテゴリ名" onClick={() => setScreen("labels")} />
-            <SettingRow label="親カテゴリの割り当て" onClick={() => setScreen("parents")} />
+            <SettingRow label="カテゴリ（色ごとの名前）" onClick={() => setScreen("labels")} />
+            <SettingRow label="大分類の割り当て" onClick={() => setScreen("parents")} />
             <SettingRow label="就寝予定の時刻" value={`仕事前 ${settings.weekdayBedtime ?? "未設定"}・休日前 ${settings.holidayBedtime ?? "未設定"}`} onClick={() => setScreen("bedtime")} />
             <SettingRow label="仕事と休み" value={workSummary(settings)} onClick={() => setScreen("work")} />
             <SettingRow label="前回からの日数の項目" onClick={() => setScreen("last")} />
@@ -325,7 +325,7 @@ export default function SettingsView({
           <section className="settings-menu"><h2>このアプリについて</h2><SettingRow label="バージョン" value={APP_VERSION} onClick={() => setScreen("about")} /></section>
         </>}
         {screen === "labels" && <section>
-          <p className="hint">色ごとにカテゴリ名を付けられます。名前を空にすると「他の色」に入ります。</p>
+          <p className="hint">色ごとにカテゴリの名前を付けられます。名前を空にすると「他の色」に入ります。</p>
           <ul className="label-list">
             {rows.map((r) => (
               <li key={r.key}>
@@ -335,22 +335,22 @@ export default function SettingsView({
                   singleLine
                   className="label-input"
                   value={labels[r.key] ?? ""}
-                  placeholder="（カテゴリ名を入れる）"
+                  placeholder="（カテゴリの名前を入れる）"
                   maxLength={TEXT_MAX.short}
                   onChange={(e) => { setLabels({ ...labels, [r.key]: e.target.value }); setLabelMessage(""); }}
-                  aria-label={`${r.name}のカテゴリ名`}
+                  aria-label={`${r.name}のカテゴリの名前`}
                 />
               </li>
             ))}
           </ul>
           <div className="inline-actions">
-            <button type="button" className="primary-btn" onClick={saveLabels} disabled={busy}>カテゴリ名を保存</button>
+            <button type="button" className="primary-btn" onClick={saveLabels} disabled={busy}>カテゴリを保存</button>
             {labelMessage && <span className="hint">{labelMessage}</span>}
           </div>
         </section>}
 
         {screen === "parents" && <section>
-          <p className="hint">色ごとに、振り返りで使う親カテゴリ（睡眠・生活・仕事・自由時間・その他）を選びます。</p>
+          <p className="hint">色ごとに、振り返りで使う大分類（睡眠・生活・仕事・自由時間・その他）を選びます。</p>
           <ul className="label-list parents-list">
             {rows.map((r) => (
               <li key={r.key}>
@@ -358,7 +358,7 @@ export default function SettingsView({
                 <span className="label-name">{(labels[r.key] ?? "").trim() || r.name}</span>
                 <select
                   value={parents[r.key] ?? "その他"}
-                  aria-label={`${r.name}の親カテゴリ`}
+                  aria-label={`${r.name}の大分類`}
                   onChange={(e) => { setParents({ ...parents, [r.key]: e.target.value as ParentCategory }); setParentMessage(""); }}
                 >
                   {PARENT_CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
@@ -367,7 +367,7 @@ export default function SettingsView({
             ))}
           </ul>
           <div className="inline-actions">
-            <button type="button" className="primary-btn" onClick={saveParents} disabled={busy}>親カテゴリを保存</button>
+            <button type="button" className="primary-btn" onClick={saveParents} disabled={busy}>大分類を保存</button>
             {parentMessage && <span className="hint">{parentMessage}</span>}
           </div>
         </section>}
@@ -449,8 +449,8 @@ export default function SettingsView({
                 ・保存した日時 {displayDateTime(pending.backup.exportedAt)}
               </p>
               <p className="hint">
-                同じ予定・実績・ながら・マーカーは上書きされ、それ以外は追加されます。色とカテゴリ名・前回の一覧の設定は上書きされます
-                {pending.sourceVersion === 1 ? "（古い形式のバックアップなので、週の始まり・親カテゴリ・前回の一覧は今の設定のままです）" : ""}。
+                同じ予定・実績・ながら・マーカーは上書きされ、それ以外は追加されます。カテゴリ・前回の一覧の設定は上書きされます
+                {pending.sourceVersion === 1 ? "（古い形式のバックアップなので、週の始まり・大分類・前回の一覧は今の設定のままです）" : ""}。
               </p>
               <div className="inline-actions">
                 <button type="button" className="primary-btn" onClick={confirmRestore} disabled={busy}>追加</button>

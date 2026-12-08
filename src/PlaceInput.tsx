@@ -72,7 +72,7 @@ export default function PlaceInput({ values, onChange, suggestions, fixed, listI
           ))}
         </ul>
       )}
-      <div className="place-kinds" role="group" aria-label="場所の大分類">
+      <div className="place-kinds" role="group" aria-label="場所の種類">
         {PLACE_KINDS.map((k) => (
           <button key={k} type="button" className={`place-kind${kind === k ? " selected" : ""}`} aria-pressed={kind === k} onPointerDown={(e) => e.preventDefault()} onClick={() => setKind(kind === k ? null : k)}>
             {k}
@@ -87,7 +87,7 @@ export default function PlaceInput({ values, onChange, suggestions, fixed, listI
           type="text"
           value={text}
           list={listId}
-          placeholder={kind ? `${kind}の名前（なくてもよい）` : "大分類を選んで、店名・駅名など"}
+          placeholder={kind ? `${kind}の名前（なくてもよい）` : "場所の種類を選んで、店名・駅名など"}
           aria-label="場所・移動を追加"
           onChange={(e) => setText(e.target.value)}
           onBlur={(e) => {

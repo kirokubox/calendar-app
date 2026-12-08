@@ -58,8 +58,8 @@ test("集計：大分類ごとの時間。場所が複数でも大分類が1つ�
 test("AI用Markdown：場所の書き方の説明、大分類の表、明細に「大分類＞名前」を出す", () => {
   const events = [ev("e1", "昼食", "2026-10-08T12:00", "2026-10-08T13:00", ["飲食店＞サイゼリヤ"])];
   const md = buildReviewMarkdown({ events, nagara: [], revisions: [], settings: defaultSettings(), period: WEEK, nowLocal: "2026-10-12T12:00" });
-  assert.match(md, /場所欄の1件は「大分類＞詳しい名前」/);
-  assert.match(md, /### 場所の大分類ごとの時間/);
+  assert.match(md, /場所欄の1件は「場所の種類＞詳しい名前」/);
+  assert.match(md, /### 場所の種類ごとの時間/);
   assert.match(md, /\| 飲食店 \| 1時間 \|/);
   assert.match(md, /飲食店＞サイゼリヤ/);
 });
