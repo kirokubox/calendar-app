@@ -267,54 +267,55 @@ test("細分類は手で入れたものだけ。題名・色・時刻からは�
   assert.equal(s.byDetail["1 "], 30);
 });
 
-test("手で入れた細分類で分ける。細分類なしの行は、同じ色に別の細分類があるときだけ「（細分類なし）」と表示し、合算しない", () => {
+test("3段（v1.13.0）：大分類→カテゴリ→細分類。細分類なしはカテゴリの中の「細分類なし」1行、手で入れた細分類が無いカテゴリは開かない", () => {
   const events = [
     ev("holiday", "仕事", "2026-10-12T09:00", "2026-10-12T12:00", { colorId: "11", source: "app", subcategory: "休日出勤" }),
     ev("g-sleep", "睡眠", "2026-10-12T00:00", "2026-10-12T06:00", { colorId: "1", source: "google" }),
-    ev("a-sleep", "睡眠", "2026-10-13T00:00", "2026-10-13T06:00", { colorId: "1", source: "app", subcategory: "睡眠" }),
+    ev("a-sleep", "睡眠", "2026-10-13T00:00", "2026-10-13T06:00", { colorId: "1", source: "app", subcategory: "仮眠" }),
     ev("g-life", "生活", "2026-10-13T07:00", "2026-10-13T08:00", { colorId: "3", source: "google" }),
   ];
   const week = periodOf("week", "2026-10-12", 1);
   const s = computeReview(events, [], week);
-  const details = Object.fromEntries(Object.entries(s.byDetail).map(([k, v]) => [k.split(" ")[1] || `(${k.split(" ")[0]})`, v]));
-  assert.equal(details["休日出勤"], 180);
   const bd = buildBreakdown(s, settings);
-  const sleep = bd.parents.find((p) => p.name === "睡眠");
-  assert.deepEqual(sleep?.children.map((c) => [c.name, c.minutes]).sort(), [["睡眠", 360], ["睡眠（細分類なし）", 360]]);
-  const life = bd.parents.find((p) => p.name === "生活");
-  assert.deepEqual(life?.children.map((c) => c.name), ["生活"], "比べる相手がなければ色カテゴリ名のまま");
+  const sleep = bd.parents.find((p) => p.name === "睡眠")!;
+  assert.deepEqual(sleep.children.map((c) => [c.name, c.minutes]), [[categoryName("1", settings), 720]]);
+  assert.deepEqual(sleep.children[0].details.map((d) => [d.name, d.named, d.minutes]).sort(), [["仮眠", true, 360], ["細分類なし", false, 360]]);
+  const life = bd.parents.find((p) => p.name === "生活")!;
+  assert.deepEqual(life.children.map((c) => [c.name, c.details.length]), [[categoryName("3", settings), 0]], "手で入れた細分類が無ければ開かない");
   const rows = buildDiffRows(s, computeReview([], [], shiftPeriod(week, -1), false), settings);
-  assert.ok(rows.some((r) => r.name === "睡眠（細分類なし）" && r.depth === 1));
+  assert.ok(rows.some((r) => r.name === categoryName("1", settings) && r.depth === 1 && r.parent === "睡眠"));
+  assert.ok(rows.some((r) => r.name === "細分類なし" && r.depth === 2));
+  assert.ok(!rows.some((r) => r.depth === 2 && r.parent === "生活"));
 });
 
-test("集計の行：同じ親カテゴリで細分類名が同じなら、色が違っても1行（共同垢の二重）", () => {
-  // 色9（発信・開発）と色2（友達）は、どちらも既定で自由時間
+test("3段（v1.13.0）：同じ名前の細分類も、カテゴリが違えば別の行。推移は大分類ならカテゴリ、カテゴリなら細分類を積む", () => {
   const events = [
-    ev("a", "編集", "2026-10-06T10:00", "2026-10-06T11:00", { colorId: "9", subcategory: "共同垢" }),
-    ev("b", "打合せ→撮影", "2026-10-06T13:00", "2026-10-06T15:00", { colorId: "2", subcategory: "共同垢" }),
-    ev("c", "記事", "2026-10-06T16:00", "2026-10-06T16:30", { colorId: "9", subcategory: "記録垢" }),
+    ev("a", "編集", "2026-10-06T10:00", "2026-10-06T11:00", { colorId: "9", subcategory: "共同" }),
+    ev("b", "撮影", "2026-10-06T13:00", "2026-10-06T15:00", { colorId: "2", subcategory: "共同" }),
+    ev("c", "記録", "2026-10-06T16:00", "2026-10-06T16:30", { colorId: "9", subcategory: "記録" }),
   ];
   const s = computeReview(events, [], WEEK);
   const free = buildBreakdown(s, settings).parents.find((p) => p.name === "自由時間")!;
-  assert.deepEqual(free.children.map((c) => [c.name, c.minutes]), [["共同垢", 180], ["記録垢", 30]]);
-  // 同じグラフの中で色が重ならない
+  assert.deepEqual(free.children.map((c) => [c.key, c.minutes]), [["2", 120], ["9", 90]]);
   assert.notEqual(free.children[0].color, free.children[1].color);
-  const rows = buildDiffRows(s, computeReview([], [], WEEK), settings).filter((r) => r.depth === 1).map((r) => r.name);
-  assert.deepEqual(rows, ["共同垢", "記録垢"]);
+  assert.deepEqual(free.children[1].details.map((d) => [d.name, d.minutes]), [["共同", 60], ["記録", 30]]);
   const day = stackedBarSeries(s, { type: "parent", name: "自由時間" }, settings).find((d) => d.date === "2026-10-06")!;
-  assert.deepEqual(day.segments.map((x) => [x.label, x.minutes, x.color]), free.children.map((c) => [c.name, c.minutes, c.color]));
+  assert.deepEqual(day.segments.map((x) => [x.key, x.minutes, x.color]), free.children.map((c) => [c.key, c.minutes, c.color]));
+  const inCat = stackedBarSeries(s, { type: "color", key: "9" }, settings).find((d) => d.date === "2026-10-06")!;
+  assert.deepEqual(inCat.segments.map((x) => [x.label, x.minutes, x.color]), free.children[1].details.map((d) => [d.name, d.minutes, d.color]));
 });
 
-test("細分類の行の日数と1日あたり：0時をまたぐ記録は両方の日に数える（v1.1.0）", () => {
+test("細分類の行の日数と1日あたり：0時をまたぐ記録は両方の日に数える（v1.1.0。v1.13.0でカテゴリの中へ）", () => {
   const events = [
     ev("w1", "定時", "2026-10-06T09:00", "2026-10-06T17:00", { colorId: "11", subcategory: "定時" }),
     ev("w2", "定時", "2026-10-07T09:00", "2026-10-07T17:00", { colorId: "11", subcategory: "定時" }),
     ev("o1", "残業", "2026-10-07T23:00", "2026-10-08T01:00", { colorId: "11", subcategory: "残業" }),
   ];
   const s = computeReview(events, [], WEEK);
-  const work = buildBreakdown(s, settings).parents.find((p) => p.name === "仕事")!;
-  const regular = work.children.find((c) => c.name === "定時")!;
-  const over = work.children.find((c) => c.name === "残業")!;
+  const cat = buildBreakdown(s, settings).parents.find((p) => p.name === "仕事")!.children[0];
+  assert.equal(cat.days, 3);
+  const regular = cat.details.find((d) => d.name === "定時")!;
+  const over = cat.details.find((d) => d.name === "残業")!;
   assert.equal(regular.days, 2);
   assert.equal(minutesPerDay(regular.minutes, regular.days), 480);
   assert.equal(over.days, 2);

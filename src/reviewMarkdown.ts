@@ -92,10 +92,10 @@ export function buildReviewMarkdown(input: MarkdownInput): string {
   out.push("");
 
   // 2. 時間構成
-  out.push("## 1. 時間構成（大分類 → 細分類）", "");
+  out.push("## 1. 時間構成（大分類 → カテゴリ → 細分類）", "");
   const diffRows = buildDiffRows(cur, prev, settings);
   const timeRows = diffRows.map((r) => {
-    const name = r.depth === 1 ? `　└ ${r.name}` : r.name;
+    const name = r.depth === 2 ? `　　└ ${r.name}` : r.depth === 1 ? `　└ ${r.name}` : r.name;
     return [name, formatDuration(r.now), formatPercent(r.now, total), formatDuration(r.prev), formatSigned(r.diff)];
   });
   out.push(...table(["大分類", "今期", "割合", `前期間（${periodLabel(prevPeriod)}）`, "差"], timeRows));

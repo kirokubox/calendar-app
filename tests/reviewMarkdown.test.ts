@@ -86,5 +86,5 @@ test("Markdown：明細は実績だけ。予定は未確定・これからの節
   assert.ok(detail.includes("仕事 09:00–12:00"), "対応する予定を予定列に出す");
   assert.ok(md.includes("### 未確定の予定（1件）") && md.includes("2026-10-07 07:25〜08:45 | 通勤"));
   assert.ok(md.includes("### これからの予定（1件）") && md.includes("デート"));
-  assert.ok(md.includes("## 1. 時間構成（大分類 → 細分類）"));
+  assert.ok(md.includes("## 1. 時間構成（大分類 → カテゴリ → 細分類）"));
 });

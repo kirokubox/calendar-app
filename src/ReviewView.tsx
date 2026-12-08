@@ -51,6 +51,8 @@ function groupByFirstAppearance<T>(rows: T[], keyOf: (row: T) => string): T[] {
 /** 振り返り画面：時間構成（円グラフ）・前期間との差・棒グラフ・ながら/場所・未確定の予定 */
 export default function ReviewView({ events, nagara, markers, activeSleep = null, settings, nowLocal, kind, anchor, onChange, onBack, onOpenEvent, onOpenPerson, onSaveSettings }: Props) {
   const [drill, setDrill] = useState<ParentCategory | null>(null);
+  // 時間構成の3段目（v1.13.0）：大分類の中で押したカテゴリ（色キー）
+  const [drillCat, setDrillCat] = useState<string | null>(null);
   const [target, setTarget] = useState<BarTarget>(DEFAULT_BAR_TARGET);
   const [openTravel, setOpenTravel] = useState<string | null>(null);
   const [openTime, setOpenTime] = useState<string | null>(null);
@@ -123,12 +125,16 @@ export default function ReviewView({ events, nagara, markers, activeSleep = null
   const isCurrent = periodOf(kind, todayKey, settings.weekStartDay).start === period.start;
   const partialPeriod = cutoff < `${period.end}T00:00`;
   const drilled = drill ? breakdown.parents.find((p) => p.name === drill) ?? null : null;
+  const drilledCat = drilled && drillCat ? drilled.children.find((c) => c.key === drillCat && c.details.length > 0) ?? null : null;
+  const openParent = (name: ParentCategory | null) => { setDrill(name); setDrillCat(null); };
 
   const move = (dir: 1 | -1) => onChange(kind, shiftPeriod(period, dir).start);
 
   // 予定だけで使うときは「記録していない」ではなく「予定が無い」時間なので、名前だけ変える（数え方は同じ）
   const unrecordedLabel = settings.planOnly ? "予定なし" : "未記録";
-  const slices: PieSlice[] = drilled
+  const slices: PieSlice[] = drilledCat
+    ? drilledCat.details.map((d) => ({ key: d.key, label: d.name, value: d.minutes, color: d.color }))
+    : drilled
     ? drilled.children.map((c) => ({ key: c.key, label: c.name, value: c.minutes, color: c.color }))
     : [
         ...breakdown.parents.map((p) => ({ key: p.name, label: p.name, value: p.minutes, color: PARENT_COLORS[p.name] })),
@@ -186,7 +192,7 @@ export default function ReviewView({ events, nagara, markers, activeSleep = null
         <div className="review-nav">
           <div className="segmented" role="group" aria-label="期間の単位">
             {(["week", "month", "year"] as PeriodKind[]).map((k) => (
-              <button key={k} type="button" className={kind === k ? "on" : ""} aria-pressed={kind === k} onClick={() => { setDrill(null); onChange(k, anchor); }}>
+              <button key={k} type="button" className={kind === k ? "on" : ""} aria-pressed={kind === k} onClick={() => { openParent(null); onChange(k, anchor); }}>
                 {KIND_LABEL[k]}
               </button>
             ))}
@@ -222,35 +228,36 @@ export default function ReviewView({ events, nagara, markers, activeSleep = null
           <p className="hint">月を押すと、その月の振り返りを開きます。未来の月には時間を入れません。</p>
         </section>}
         <section>
-          <h2>時間構成{drilled ? `：${drilled.name}` : ""}</h2>
+          <h2>時間構成{drilled ? `：${drilled.name}` : ""}{drilledCat ? `＞${drilledCat.name}` : ""}</h2>
           {drilled && (
-            <button type="button" className="secondary-btn small" onClick={() => setDrill(null)}><Icon name="arrow-left" size={16} />戻る</button>
+            <button type="button" className="secondary-btn small" onClick={() => drilledCat ? setDrillCat(null) : openParent(null)}><Icon name="arrow-left" size={16} />戻る</button>
           )}
-          <PieChart slices={slices} onSelect={drilled ? undefined : (key) => { if (key !== "未記録") setDrill(key as ParentCategory); }} />
+          <PieChart slices={slices} onSelect={drilledCat ? undefined : drilled
+            ? (key) => { if (drilled.children.some((c) => c.key === key && c.details.length > 0)) setDrillCat(key); }
+            : (key) => { if (key !== "未記録") openParent(key as ParentCategory); }} />
           {!drilled && <p className="hint">全体 <span className="nw">{formatDuration(total)}</span></p>}
           <ul className="share-list">
-            {drilled
+            {drilledCat
+              ? drilledCat.details.map((d) => (
+                  <li key={d.key}>
+                    <ShareDetail color={d.color} name={d.name} minutes={d.minutes} days={d.days} total={total} scopeName={drilledCat.name} scopeMinutes={drilledCat.minutes} />
+                  </li>
+                ))
+              : drilled
               ? drilled.children.map((c) => (
                   <li key={c.key}>
-                    <i className="dot" style={{ background: c.color }} />
-                    <span className="share-name">{c.name}</span>
-                    <span className="share-val">
-                      <span className="nw">{formatDuration(c.minutes)}</span>
-                      {c.days > 0 && (
-                        <>
-                          <br />
-                          <span className="nw">{c.days}日</span>・1日あたり <span className="nw">{formatDuration(minutesPerDay(c.minutes, c.days))}</span>
-                        </>
-                      )}
-                      <br />
-                      <span className="share-sub">全体 <span className="nw">{formatPercent(c.minutes, total)}</span>／{drilled.name}内 <span className="nw">{formatPercent(c.minutes, drilled.minutes)}</span></span>
-                    </span>
+                    {c.details.length > 0
+                      ? <button type="button" className="share-btn" onClick={() => setDrillCat(c.key)} aria-label={`${c.name}の細分類を見る`}>
+                          <ShareDetail color={c.color} name={c.name} minutes={c.minutes} days={c.days} total={total} scopeName={drilled.name} scopeMinutes={drilled.minutes} />
+                          <span className="share-chev"><Icon name="chevron-right" size={16} /></span>
+                        </button>
+                      : <ShareDetail color={c.color} name={c.name} minutes={c.minutes} days={c.days} total={total} scopeName={drilled.name} scopeMinutes={drilled.minutes} />}
                   </li>
                 ))
               : [
                   ...breakdown.parents.map((p) => (
                     <li key={p.name}>
-                      <button type="button" className="share-btn" onClick={() => setDrill(p.name)} aria-label={`${p.name}の内訳を見る`}>
+                      <button type="button" className="share-btn" onClick={() => openParent(p.name)} aria-label={`${p.name}の内訳を見る`}>
                         <i className="dot" style={{ background: PARENT_COLORS[p.name] }} />
                         <span className="share-name">{p.name}</span>
                         <span className="share-val"><span className="nw">{formatShare(p.minutes, total)}</span></span>
@@ -309,8 +316,8 @@ export default function ReviewView({ events, nagara, markers, activeSleep = null
               </thead>
               <tbody>
                 {diffRows.map((r, i) => (
-                  <tr key={i} className={r.depth === 1 ? "child" : ""}>
-                    <td>{r.depth === 1 ? "└ " : ""}{r.name}</td>
+                  <tr key={i} className={r.depth > 0 ? "child" : ""}>
+                    <td>{r.depth === 2 ? "　└ " : r.depth === 1 ? "└ " : ""}{r.name}</td>
                     <td>{formatDuration(r.now)}</td>
                     <td>{formatDuration(r.prev)}</td>
                     <td>{formatSigned(r.diff)}</td>
@@ -324,7 +331,7 @@ export default function ReviewView({ events, nagara, markers, activeSleep = null
         {visible("trend") && <section style={{ order: sectionOrder.indexOf("trend") + 1 }}>
           <h2>{kind === "year" ? "月ごとの推移" : "日ごとの推移"}</h2>
           <div className="trend-target">
-            {/* 標準の選択欄をやめ、押して選ぶチップにした（v1.3.0）。1段目で大きな区分、2段目でその中の色を選ぶ */}
+            {/* 標準の選択欄をやめ、押して選ぶチップにした（v1.3.0）。1段目で大分類、2段目でその中のカテゴリを選ぶ（カテゴリを選ぶと細分類を積み上げる。v1.13.0） */}
             <div className="filter-chips" role="group" aria-label="棒グラフの対象">
               {PARENT_CATEGORIES.map((p) => (
                 <button key={p} type="button" className={selectedParent === p ? "on" : ""} aria-pressed={selectedParent === p} onClick={() => setTarget({ type: "parent", name: p })}>{p}</button>
@@ -332,7 +339,7 @@ export default function ReviewView({ events, nagara, markers, activeSleep = null
               <button type="button" className={target.type === "people" ? "on" : ""} aria-pressed={target.type === "people"} onClick={() => setTarget({ type: "people" })}>人</button>
             </div>
             {selectedParent && parentColors.length > 1 && (
-              <div className="filter-chips sub" role="group" aria-label={`${selectedParent}の中の色`}>
+              <div className="filter-chips sub" role="group" aria-label={`${selectedParent}の中のカテゴリ`}>
                 <button type="button" className={target.type === "parent" ? "on" : ""} aria-pressed={target.type === "parent"} onClick={() => setTarget({ type: "parent", name: selectedParent })}>すべて</button>
                 {parentColors.map((k) => (
                   <button key={k} type="button" className={barTargetId(target) === `color:${k}` ? "on" : ""} aria-pressed={barTargetId(target) === `color:${k}`} onClick={() => setTarget({ type: "color", key: k })}>{categoryName(k, settings)}</button>
@@ -531,5 +538,26 @@ export default function ReviewView({ events, nagara, markers, activeSleep = null
         </section>
       </div>
     </div>
+  );
+}
+
+/** 時間構成の行の中身（カテゴリ・細分類）：時間・日数と1日あたり・全体と上の段の中の割合 */
+function ShareDetail({ color, name, minutes, days, total, scopeName, scopeMinutes }: { color: string; name: string; minutes: number; days: number; total: number; scopeName: string; scopeMinutes: number }) {
+  return (
+    <>
+      <i className="dot" style={{ background: color }} />
+      <span className="share-name">{name}</span>
+      <span className="share-val">
+        <span className="nw">{formatDuration(minutes)}</span>
+        {days > 0 && (
+          <>
+            <br />
+            <span className="nw">{days}日</span>・1日あたり <span className="nw">{formatDuration(minutesPerDay(minutes, days))}</span>
+          </>
+        )}
+        <br />
+        <span className="share-sub">全体 <span className="nw">{formatPercent(minutes, total)}</span>／{scopeName}内 <span className="nw">{formatPercent(minutes, scopeMinutes)}</span></span>
+      </span>
+    </>
   );
 }
