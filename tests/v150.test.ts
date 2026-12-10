@@ -1,3 +1,4 @@
+import { initialTrendDate } from "../src/yearLogic.js";
 // v1.5.0：推移グラフを押して内訳を見る・目盛りの線
 import assert from "node:assert/strict";
 import test from "node:test";
@@ -37,4 +38,18 @@ test("目盛りの線：最大の半分あたり。2時間以上は時間に丸�
   assert.equal(gridValue(178 * 60), 89 * 60);
   assert.equal(gridValue(179 * 60), 90 * 60);
   assert.equal(gridValue(150), 60);
+});
+
+test("推移の最初の選択は今期が今日または今月、過去は右端、未来は未選択", () => {
+  const days = [
+    { date: "2026-12-09", segments: [] },
+    { date: "2026-12-10", segments: [] },
+    { date: "2026-12-11", segments: [] },
+  ];
+  const week = { kind: "week" as const, start: "2026-12-07", end: "2026-12-14" };
+  assert.equal(initialTrendDate(days, week, "2026-12-10"), "2026-12-10");
+  assert.equal(initialTrendDate(days, week, "2026-12-14"), "2026-12-11");
+  assert.equal(initialTrendDate(days, week, "2026-12-06"), null);
+  const year = { kind: "year" as const, start: "2026-01-01", end: "2027-01-01" };
+  assert.equal(initialTrendDate(monthlyTrend(days), year, "2026-12-10"), "2026-12-01");
 });

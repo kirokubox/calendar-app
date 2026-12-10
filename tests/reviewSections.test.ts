@@ -12,9 +12,11 @@ test("保存した順番の未知・不足・重複を補う", () => {
 });
 import { buildBackup, validateBackup } from "../src/backup.js";
 
-test("古い設定は全節を表示し、予定専用の未選択は推移・場所・人だけを表示", () => {
+test("未設定なら未確定の予定を隠し、予定専用の未選択は推移・場所・人だけを表示", () => {
   const old = migrateSettings(defaultSettings());
-  assert.deepEqual(hiddenReviewSections(old), []);
+  assert.deepEqual(hiddenReviewSections(old), ["unconfirmed"]);
+  assert.equal(isReviewSectionVisible(old, "unconfirmed"), false);
+  assert.equal(isReviewSectionVisible({ ...old, hiddenReviewSections: [] }, "unconfirmed"), true);
   const planOnly = migrateSettings({ ...old, planOnly: true });
   assert.deepEqual(availableReviewSections(planOnly).map(([key]) => key), ["diff", "trend", "nagara", "place", "people"]);
   assert.deepEqual(availableReviewSections(planOnly).filter(([key]) => isReviewSectionVisible(planOnly, key)).map(([key]) => key), ["trend", "place", "people"]);

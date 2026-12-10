@@ -41,7 +41,7 @@ export function availableReviewSections(settings: Settings) {
 
 export function hiddenReviewSections(settings: Settings): string[] {
   if (settings.hiddenReviewSections !== undefined) return settings.hiddenReviewSections;
-  return settings.planOnly ? REVIEW_SECTIONS.map(([key]) => key).filter((key) => !PLAN_ONLY_VISIBLE.has(key)) : [];
+  return settings.planOnly ? REVIEW_SECTIONS.map(([key]) => key).filter((key) => !PLAN_ONLY_VISIBLE.has(key)) : ["unconfirmed"];
 }
 
 export function isReviewSectionVisible(settings: Settings, key: string): boolean {

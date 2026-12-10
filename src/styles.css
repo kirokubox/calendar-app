@@ -629,9 +629,7 @@ section:not(.settings-menu) > .settings-foot { margin-left: 0; margin-right: 0; 
 .last-row.over .last-when, .last-row.over .last-target { color: var(--kb-warning); font-weight: 700; }
 .last-edit-list { list-style: none; margin: 8px 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 /* v1.7.0：名前を1行目いっぱい、目安と並べ替え・削除は2行目 */
-.last-edit-list li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
-.last-edit-list li .last-edit-name { flex: 1 1 100%; }
-.last-edit-list li .last-edit-target { margin-right: auto; }
+.last-edit-list li { display: flex; flex-wrap: nowrap; align-items: center; gap: 4px; }
 .last-edit-name { flex: 1; min-width: 0; padding: 8px 10px; border: 1px solid var(--kb-line-strong); border-radius: var(--kb-radius-s); font: inherit; }
 .last-edit-target { display: inline-flex; align-items: center; gap: 4px; flex: none; font-size: var(--kb-fs-s); color: var(--kb-text-2); }
 .last-edit-target input { width: 3.6em; padding: 8px 6px; border: 1px solid var(--kb-line-strong); border-radius: var(--kb-radius-s); font: inherit; font-size: 1rem; text-align: right; }
@@ -667,6 +665,10 @@ button.welcome-row { cursor: pointer; }
 .field-inline input[type="date"] { padding: 6px 8px; border: 1px solid var(--kb-line-strong); border-radius: var(--kb-radius-s); background: #fff; font: inherit; font-size: 1rem; color: var(--kb-text); }
 .year-months { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 3px; height: 135px; }
 .year-month { min-width: 0; border: 0; background: transparent; padding: 0; display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 10px; color: inherit; cursor: pointer; }
+.year-month[aria-expanded="true"] .year-month-bar { outline: 2px solid var(--accent-dark); outline-offset: -2px; }
+.year-month-detail { margin-top: 4px; }
+.year-month-detail .text-btn { min-height: 44px; }
+.month-category { min-width: 0; overflow-wrap: anywhere; }
 .year-month-bar { width: 100%; height: 110px; display: flex; flex-direction: column-reverse; overflow: hidden; border-radius: 2px; background: #f2f2f2; }
 .year-month-bar i { display: block; width: 100%; flex: none; }
 .event-photo-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); gap: 8px; margin: 8px 0; }
@@ -779,7 +781,10 @@ button.entry-row:active { background: var(--kb-surface-2); }
 .entry-rows .memo-input { width: auto; border: 0; border-radius: 0; background: transparent; resize: none; line-height: 1.5; padding: 14px 0; font-family: inherit; }
 /* 選んだもの（チップ）と入力欄を同じ行に並べる。増えたら行の中で折り返す */
 .entry-chips { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px 0; }
-.entry-chip-input { flex: 1 0 6em; min-height: 40px; }
+.entry-chip-input { flex: 1 1 4.5em; min-width: min(4.5em, 100%); min-height: 40px; }
+.entry-chips .chip { min-width: 0; }
+.entry-chips .chip-mini { flex: none; }
+.entry-chips .chip-body { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* 入力しているあいだだけ行の下に出す候補の帯（色を選ぶ所も同じ面） */
 .entry-suggest { display: flex; flex-direction: column; gap: var(--kb-space-2); padding: var(--kb-space-2) var(--kb-space-4); border-top: 1px solid var(--kb-line); background: var(--kb-surface-2); }
 .entry-suggest .place-kind { background: var(--kb-surface); }
@@ -808,4 +813,6 @@ button.entry-row:active { background: var(--kb-surface-2); }
 /* v2.2.0 大分類の設定：名前の前にグラフの色の丸 */
 .parent-dot { display: inline-block; width: 12px; height: 12px; border-radius: 50%; margin-right: 8px; vertical-align: -1px; }
 .preview .google-color-map { margin-top: 0; }
-.parents-list select { flex: 0 0 auto; max-width: 55%; }
+.parents-list .parent-assignment { flex: 0 0 auto; max-width: 55%; min-height: 44px; }
+.parent-assignment span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.parent-assignment svg { flex: none; }

@@ -8,7 +8,7 @@ import { Icon } from "./Icon";
 import { detourThreshold, formatClock, markerTimeRows, pairSummaries, sleepStarts, suggestPairs, pairEndLabel } from "./markerLogic";
 import { newId } from "./storage";
 import { diffBars, type DiffBar } from "./diffBars";
-import { monthlyTrend, yearMonths, yearPeople, yearPlaces } from "./yearLogic";
+import { initialTrendDate, monthlyTrend, yearMonths, yearPeople, yearPlaces } from "./yearLogic";
 import { placeReviewHiddenOf } from "./placeLogic";
 import { PieChart, StackedBarChart, StackedDetailPanel, type PieSlice } from "./ReviewCharts";
 import { availableReviewSections, hiddenReviewSections, isReviewSectionVisible, moveReviewSection, reviewSectionOrder, REVIEW_SECTIONS } from "./reviewSections";
@@ -62,12 +62,13 @@ export default function ReviewView({ events, nagara, markers, activeSleep = null
     setSectionOrder(next);
   }, [settings.reviewSectionOrder]);
   // 推移グラフで押した日・月（v1.5.0）。期間や対象を切り替えたら外れるよう、そのときの条件ごと覚える
-  const [trendPick, setTrendPick] = useState<{ ctx: string; date: string } | null>(null);
+  const [trendPick, setTrendPick] = useState<{ ctx: string; date: string | null } | null>(null);
+  const [monthPick, setMonthPick] = useState<string | null>(null);
   const [openNagara, setOpenNagara] = useState<string | null>(null);
   const nagaraListScroll = useRef(0);
   const overviewBody = useRef<HTMLDivElement>(null);
   const detailBody = useRef<HTMLDivElement>(null);
-  const [nagaraPick, setNagaraPick] = useState<{ ctx: string; date: string } | null>(null);
+  const [nagaraPick, setNagaraPick] = useState<{ ctx: string; date: string | null } | null>(null);
 
   const period = useMemo(() => periodOf(kind, anchor, settings.weekStartDay), [kind, anchor, settings.weekStartDay]);
   const reviewEvents = useMemo(() => settings.planOnly ? planOnlyReviewEvents(events) : events, [events, settings.planOnly]);
@@ -114,8 +115,10 @@ export default function ReviewView({ events, nagara, markers, activeSleep = null
   }, [stats, settings, openNagara, kind]);
   const trendCtx = `${kind}|${period.start}|${barTargetId(target)}|${settings.planOnly ? 1 : 0}`;
   const nagaraCtx = `${kind}|${period.start}|${openNagara}`;
-  const trendSelected = trendPick?.ctx === trendCtx ? trendPick.date : null;
-  const nagaraSelected = nagaraPick?.ctx === nagaraCtx ? nagaraPick.date : null;
+  const todayKey = nowLocal.slice(0, 10);
+  const firstTrendSelection = (days: typeof trendBars) => initialTrendDate(days, period, todayKey);
+  const trendSelected = trendPick?.ctx === trendCtx ? trendPick.date : firstTrendSelection(trendBars);
+  const nagaraSelected = nagaraPick?.ctx === nagaraCtx ? nagaraPick.date : firstTrendSelection(nagaraTrend);
   useEffect(() => setTrendPick(null), [trendCtx]);
   useEffect(() => setNagaraPick(null), [nagaraCtx]);
   useEffect(() => {
@@ -127,17 +130,23 @@ export default function ReviewView({ events, nagara, markers, activeSleep = null
   const unconfirmed = useMemo(() => settings.planOnly ? [] : unconfirmedInPeriod(events, period, nowLocal), [events, period, nowLocal, settings.planOnly]);
 
   const total = breakdown.totalMinutes;
-  const todayKey = nowLocal.slice(0, 10);
   const isCurrent = periodOf(kind, todayKey, settings.weekStartDay).start === period.start;
   const partialPeriod = cutoff < `${period.end}T00:00`;
   const drilled = drill ? breakdown.parents.find((p) => p.name === drill) ?? null : null;
   const drilledCat = drilled && drillCat ? drilled.children.find((c) => c.key === drillCat && c.details.length > 0) ?? null : null;
   const openParent = (name: ParentCategory | null) => { setDrill(name); setDrillCat(null); };
 
-  const move = (dir: 1 | -1) => onChange(kind, shiftPeriod(period, dir).start);
+  const changePeriod = (nextKind: PeriodKind, nextAnchor: string) => {
+    setMonthPick(null);
+    if (nextKind !== kind) overviewBody.current?.scrollTo(0, 0);
+    onChange(nextKind, nextAnchor);
+  };
+  const move = (dir: 1 | -1) => changePeriod(kind, shiftPeriod(period, dir).start);
 
   // 予定だけで使うときは「記録していない」ではなく「予定が無い」時間なので、名前だけ変える（数え方は同じ）
   const unrecordedLabel = settings.planOnly ? "予定なし" : "未記録";
+  const shownMonth = months.find((m) => m.month === monthPick);
+  const monthCategories = [...parentNamesOf(settings), "未記録"];
   const detailRows = drilled?.directDetails ?? drilledCat?.details;
   const slices: PieSlice[] = detailRows
     ? detailRows.map((d) => ({ key: d.key, label: d.name, value: d.minutes, color: d.color }))
@@ -201,7 +210,7 @@ export default function ReviewView({ events, nagara, markers, activeSleep = null
       <div className="settings-body review-body" ref={detailBody}>
         <section>
           <h2>{kind === "year" ? "月ごとの推移" : "日ごとの推移"}</h2>
-          <StackedBarChart days={nagaraTrend} monthly={kind === "year"} selected={nagaraSelected} onSelect={(date) => setNagaraPick(date ? { ctx: nagaraCtx, date } : null)} />
+          <StackedBarChart days={nagaraTrend} monthly={kind === "year"} selected={nagaraSelected} onSelect={(date) => setNagaraPick({ ctx: nagaraCtx, date })} />
           {nagaraDay && <StackedDetailPanel day={nagaraDay} monthly={kind === "year"} />}
         </section>
         <section>
@@ -229,7 +238,7 @@ export default function ReviewView({ events, nagara, markers, activeSleep = null
         <div className="review-nav">
           <div className="segmented" role="group" aria-label="期間の単位">
             {(["week", "month", "year"] as PeriodKind[]).map((k) => (
-              <button key={k} type="button" className={kind === k ? "on" : ""} aria-pressed={kind === k} onClick={() => { openParent(null); onChange(k, anchor); }}>
+              <button key={k} type="button" className={kind === k ? "on" : ""} aria-pressed={kind === k} onClick={() => { openParent(null); changePeriod(k, anchor); }}>
                 {KIND_LABEL[k]}
               </button>
             ))}
@@ -238,7 +247,7 @@ export default function ReviewView({ events, nagara, markers, activeSleep = null
           <button type="button" className="icon-btn" aria-label={`前の${KIND_LABEL[kind]}`} onClick={() => move(-1)}><Icon name="chevron-left" /></button>
           <span className="review-label">{periodLabel(period)}</span>
           <button type="button" className="icon-btn" aria-label={`次の${KIND_LABEL[kind]}`} onClick={() => move(1)}><Icon name="chevron-right" /></button>
-          <button type="button" className="text-btn review-today" onClick={() => onChange(kind, todayKey)} disabled={isCurrent}>今日</button>
+          <button type="button" className="text-btn review-today" onClick={() => changePeriod(kind, todayKey)} disabled={isCurrent}>今日</button>
           </div>
         </div>
       </header>
@@ -248,21 +257,34 @@ export default function ReviewView({ events, nagara, markers, activeSleep = null
         {kind === "year" && <section>
           <h2>12か月の時間構成</h2>
           <div className="year-months">
-            {months.map((m) => <button type="button" key={m.month} className="year-month" onClick={() => onChange("month", `${m.month}-01`)} aria-label={`${Number(m.month.slice(5))}月の振り返りへ`}>
-              <span className="year-month-bar">{[...parentNamesOf(settings), "未記録"].map((name) => {
+            {months.map((m) => <button type="button" key={m.month} className="year-month" onClick={() => setMonthPick(monthPick === m.month ? null : m.month)} aria-expanded={monthPick === m.month} aria-label={`${Number(m.month.slice(5))}月の時間構成`}>
+              <span className="year-month-bar">{monthCategories.map((name) => {
                 const minutes = name === "未記録" ? m.unrecorded : m.parents[name];
                 return <i key={name} title={`${name === "未記録" ? unrecordedLabel : name} ${formatDuration(minutes)}`} style={{ height: `${m.total ? minutes / m.total * 100 : 0}%`, background: parentColorOf(name, settings) }} />;
               })}</span>
               <span>{Number(m.month.slice(5))}月</span>
             </button>)}
           </div>
-          {/* 凡例（v1.5.0。推移グラフの凡例と同じ見た目） */}
+          {shownMonth && <div className="bar-detail year-month-detail">
+            <div className="bar-detail-head">
+              <strong>{Number(shownMonth.month.slice(5))}月</strong>
+              <button type="button" className="text-btn" onClick={() => changePeriod("month", `${shownMonth.month}-01`)}>この月を開く</button>
+            </div>
+            <ul className="share-list">{monthCategories.map((name) => (
+              <li key={name} className="share-row">
+                <i className="dot" style={{ background: parentColorOf(name, settings) }} />
+                <span className="month-category">{name === "未記録" ? unrecordedLabel : name}</span>
+                <span className="share-val nw">{formatDuration(name === "未記録" ? shownMonth.unrecorded : shownMonth.parents[name])}</span>
+              </li>
+            ))}</ul>
+          </div>}
+          {/* 凡例（推移グラフと同じ見た目） */}
           <div className="stack-legend year-legend">
-            {[...parentNamesOf(settings), "未記録"].map((name) => (
+            {monthCategories.map((name) => (
               <span key={name}><i style={{ background: parentColorOf(name, settings) }} />{name === "未記録" ? unrecordedLabel : name}</span>
             ))}
           </div>
-          <p className="hint">月を押すと、その月の振り返りを開きます。未来の月には時間を入れません。</p>
+          <p className="hint">月を押すと時間の内訳が出ます。</p>
         </section>}
         <section>
           <h2>時間構成{drilled ? `：${drilled.name}` : ""}{drilledCat ? `＞${drilledCat.name}` : ""}</h2>
@@ -402,7 +424,7 @@ export default function ReviewView({ events, nagara, markers, activeSleep = null
               </div>
             )}
           </div>
-          <StackedBarChart days={trendBars} monthly={kind === "year"} selected={trendSelected} onSelect={(date) => setTrendPick(date ? { ctx: trendCtx, date } : null)} />
+          <StackedBarChart days={trendBars} monthly={kind === "year"} selected={trendSelected} onSelect={(date) => setTrendPick({ ctx: trendCtx, date })} />
           {trendDay && <StackedDetailPanel day={trendDay} monthly={kind === "year"} />}
           <div className="stack-legend">
             {[...new Map(trendBars.flatMap((d) => d.segments).map((s) => [s.key, s])).values()].map((s) => (

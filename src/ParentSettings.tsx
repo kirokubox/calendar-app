@@ -27,8 +27,10 @@ export default function ParentSettings({ settings, onSaveSettings }: Props) {
   const defs = parentDefsOf(settings);
   const names = parentNamesOf(settings);
   const [newName, setNewName] = useState("");
+  const [assigning, setAssigning] = useState<string | null>(null);
   const [open, setOpen] = useState<ParentDef | null>(null);
   const [message, setMessage] = useState("");
+  const assignmentBackdrop = useBackdropClose(() => setAssigning(null));
   const addError = newName.trim() === "" ? null : parentNameError(newName, names);
   const categoryName = (key: string) => (settings.colorLabels[key] ?? "").trim() || (key === "default" ? "色なし" : colorDisplayName(key));
 
@@ -47,8 +49,6 @@ export default function ParentSettings({ settings, onSaveSettings }: Props) {
 
   return (
     <section className="marker-settings">
-      <p className="hint">振り返りの時間構成で、カテゴリをまとめる大きな分け方です。</p>
-
       <h2>大分類</h2>
       <p className="hint">時間の大きな分け方。名前も数も自分で決められます</p>
       <ul className="marker-list">
@@ -81,15 +81,36 @@ export default function ParentSettings({ settings, onSaveSettings }: Props) {
           <li key={key}>
             <i className="dot" style={{ background: COLOR_HEX[key] }} />
             <span className="label-name">{categoryName(key)}</span>
-            <select value={parentOf(key, settings)} aria-label={`${categoryName(key)}の大分類`} onChange={(e) => void save({ ...settings, categoryParents: { ...settings.categoryParents, [key]: e.target.value } })}>
-              {names.map((n) => <option key={n} value={n}>{n}</option>)}
-            </select>
+            <button type="button" className="text-btn parent-assignment" aria-label={`${categoryName(key)}の大分類を選ぶ`} aria-haspopup="dialog" onClick={() => setAssigning(key)}>
+              <span>{parentOf(key, settings)}</span><Icon name="chevron-right" size={16} />
+            </button>
           </li>
         ))}
       </ul>
       <p className="settings-foot">選ぶとすぐ保存します。これまでの記録も、振り返りでは新しい大分類で数えます。</p>
       {message && <p className="notice error" role="alert">{message}</p>}
 
+      {assigning !== null && <div className="modal-backdrop" {...assignmentBackdrop}>
+        <div className="sheet" role="dialog" aria-modal="true" aria-label={`${categoryName(assigning)}の大分類`}
+          onKeyDown={(event) => { if (event.key === "Escape") setAssigning(null); }}>
+          <div className="sheet-head">
+            <h2>{categoryName(assigning)}の大分類</h2>
+            <button type="button" className="icon-btn" aria-label="閉じる" onClick={() => setAssigning(null)}><Icon name="x" /></button>
+          </div>
+          <div className="settings-menu choice-list" role="group" aria-label="大分類を選ぶ">
+            {defs.map((def) => {
+              const current = def.name === parentOf(assigning, settings);
+              return <button type="button" key={def.name} className="setting-row" aria-pressed={current} autoFocus={current} onClick={() => {
+                setAssigning(null);
+                if (!current) void save({ ...settings, categoryParents: { ...settings.categoryParents, [assigning]: def.name } });
+              }}>
+                <span><i className="parent-dot" style={{ background: def.color }} />{def.name}</span>
+                {current && <span className="setting-row-value">選択中</span>}
+              </button>;
+            })}
+          </div>
+        </div>
+      </div>}
       {open !== null && <ParentSheet
         def={open}
         names={names}

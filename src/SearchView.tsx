@@ -69,6 +69,7 @@ export default function SearchView({ events, nagara, markers, settings, nowLocal
           <input
             className="title-input"
             type="search"
+            enterKeyHint="search"
             placeholder="例：サウナ、店の名前、人の名前"
             value={query.text}
             autoFocus={query.text === ""}

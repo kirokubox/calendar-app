@@ -135,7 +135,7 @@ export function StackedBarChart({ days, monthly = false, selected = null, onSele
         const on = selected === day.date;
         let used = 0;
         return (
-          <g key={day.date} opacity={dim ? 0.3 : 1}>
+          <g key={day.date} opacity={dim ? 0.68 : 1}>
             {day.segments.map((s) => {
               const h = (s.minutes / max) * plotH;
               const y = H - PAD_B - used - h;

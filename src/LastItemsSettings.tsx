@@ -67,7 +67,7 @@ export default function LastItemsSettings({ settings, onSaveSettings }: Props) {
               className="last-edit-name"
               value={d.name}
               maxLength={TEXT_MAX.short}
-              placeholder="（名前が空なら保存時に消えます）"
+              placeholder="項目名"
               aria-label={`${i + 1}番目の項目の名前`}
               onChange={(e) => patch(i, { name: e.target.value })}
             />

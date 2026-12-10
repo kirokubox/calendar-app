@@ -680,7 +680,7 @@ export default function EventModal({
                     const diffs = diffSnapshots(r.snapshot, currentSnapshot);
                     return (
                       <li key={r.id}>
-                        <span className="rev-time">{toLocal(new Date(r.changedAt)).replace("T", " ")} に変更</span>
+                        <span className="rev-time">{formatShortDate(datePart(toLocal(new Date(r.changedAt))))} {timePart(toLocal(new Date(r.changedAt)))} に変更</span>
                         <span className="rev-diff">変更前：{r.snapshot.title} {r.snapshot.allDay ? "終日" : `${r.snapshot.start.slice(5, 16).replace("T", " ")}〜${r.snapshot.end.slice(5, 16).replace("T", " ")}`}</span>
                         {diffs.length === 0 ? <span className="rev-diff">現在と同じ内容です</span> : diffs.map((d) => (
                           <span className="rev-diff" key={d.field}>・{d.label}：{d.before} → {d.after}</span>

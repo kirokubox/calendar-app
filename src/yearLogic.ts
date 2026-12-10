@@ -40,6 +40,14 @@ export function monthlyTrend(days: StackedDay[]): StackedDay[] {
   return [...map].map(([month, segments]) => ({ date: `${month}-01`, segments: [...segments.values()] }));
 }
 
+/** 今日を含む期間では今日の列、過去の期間では最後の列を初めに選ぶ。 */
+export function initialTrendDate(days: StackedDay[], period: Period, today: string): string | null {
+  if (today >= period.end) return days[days.length - 1]?.date ?? null;
+  if (today < period.start) return null;
+  const date = period.kind === "year" ? `${today.slice(0, 7)}-01` : today;
+  return days.some((day) => day.date === date) ? date : null;
+}
+
 export function yearPeople(events: CalendarEvent[], period: Period, cutoff: string, nowLocal: string, includeRoutine: boolean, settings: Settings) {
   const selected = includeRoutine ? events : events.filter((e) => !isRoutineEvent(e, period, cutoff, settings));
   return peopleInPeriod(selected, period, cutoff, nowLocal);
