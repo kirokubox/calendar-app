@@ -448,6 +448,8 @@ section:not(.settings-menu) > .settings-foot { margin-left: 0; margin-right: 0; 
   width: 100%; display: flex; align-items: center; gap: 8px; padding: 8px 6px; border: 0; background: transparent; text-align: left;
   border-radius: var(--kb-radius-s); font-size: 0.9rem; min-height: 44px;
 }
+.nagara-label { min-width: 0; overflow-wrap: anywhere; font-weight: 600; }
+.nagara-summary { display: block; font-weight: normal; color: var(--kb-text-2); overflow-wrap: anywhere; }
 .share-btn:active { background: var(--kb-surface-2); }
 .share-name { font-weight: 600; flex: none; }
 .share-val { margin-left: auto; text-align: right; font-variant-numeric: tabular-nums; font-size: 0.85rem; }

@@ -50,6 +50,7 @@ export default function ParentSettings({ settings, onSaveSettings }: Props) {
       <p className="hint">振り返りの時間構成で、カテゴリをまとめる大きな分け方です。</p>
 
       <h2>大分類</h2>
+      <p className="hint">時間の大きな分け方。名前も数も自分で決められます</p>
       <ul className="marker-list">
         {defs.map((p, i) => {
           const count = parentCategoryCount(settings, p.name, COLOR_KEYS);

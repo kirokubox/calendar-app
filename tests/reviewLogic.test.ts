@@ -146,13 +146,10 @@ test("ながら：ラベル別合計・主行動カテゴリとの重なり（�
   ];
   const s = computeReview(events, nagara, WEEK);
   assert.deepEqual(s.nagaraTotals.map((n) => [n.label, n.minutes]), [["YouTube", 120], ["音楽", 120]]);
-  const get = (row: string, label: string) => s.cross.find((c) => c.row === row && c.label === label)?.minutes;
-  assert.equal(get("11", "YouTube"), 120);
-  assert.equal(get("11", "音楽"), 60);
-  assert.equal(get("none", "音楽"), 60, "12〜13時は主行動なし");
-  for (const n of s.nagaraTotals) {
-    assert.equal(s.cross.filter((c) => c.label === n.label).reduce((x, y) => x + y.minutes, 0), n.minutes, "ラベルごとに、行の合計＝ながらの合計");
-  }
+  assert.equal(s.nagaraTotals[0].activities.parents[0].minutes, 120);
+  assert.equal(s.nagaraTotals[1].activities.parents[0].minutes, 60);
+  assert.equal(s.nagaraTotals[1].activities.unrecorded.minutes, 60);
+  assert.deepEqual(s.nagaraTotals.map((n) => n.days), [1, 1]);
 });
 
 test("ながら：重なった主行動の間は等分して主行動カテゴリへ配る", () => {
@@ -161,17 +158,7 @@ test("ながら：重なった主行動の間は等分して主行動カテゴ�
     ev("b", "B", "2026-10-06T10:00", "2026-10-06T11:00", { colorId: "11" }),
   ];
   const s = computeReview(events, [ng("n", "音楽", { start: "2026-10-06T10:00", end: "2026-10-06T11:00" })], WEEK);
-  assert.deepEqual(s.cross.map((c) => [c.row, c.minutes]).sort(), [["1", 30], ["11", 30]]);
-});
-
-test("ながら側から見る：タイトル完全一致の主行動の区間はながら側から除く", () => {
-  const events = [ev("m", "動画", "2026-10-06T14:00", "2026-10-06T15:00"), ev("o", "動画を観る", "2026-10-06T15:00", "2026-10-06T16:00")];
-  const nagara = [ng("n", "動画", { start: "2026-10-06T14:30", end: "2026-10-06T15:30" })];
-  const s = computeReview(events, nagara, WEEK);
-  const side = s.sideBySide.find((x) => x.label === "動画")!;
-  assert.equal(side.nagaraTotal, 60);
-  assert.equal(side.asMain, 60, "完全一致のイベントだけ（「動画を観る」は含まない）");
-  assert.equal(side.asNagara, 30, "14:30〜15:00 は主行動と一致するので除く");
+  assert.deepEqual(s.nagaraTotals[0].activities.parents.flatMap((p) => p.children.map((c) => [c.key, c.minutes])).sort(), [["1", 30], ["11", 30]]);
 });
 
 test("ながら・場所：予定に付いたものは対象外、同ラベルの重なりは1つにまとめる、場所は別表", () => {
@@ -187,9 +174,9 @@ test("ながら・場所：予定に付いたものは対象外、同ラベル�
     ng("p2", "カフェ", { type: "place", start: "2026-10-06T09:30", end: "2026-10-06T10:30" }),
   ];
   const s = computeReview(events, nagara, WEEK);
-  assert.deepEqual(s.nagaraTotals, [{ label: "音楽", minutes: 90 }]);
+  assert.deepEqual(s.nagaraTotals.map(({ label, minutes }) => ({ label, minutes })), [{ label: "音楽", minutes: 90 }]);
   assert.deepEqual(s.placeTotals, [{ label: "カフェ", minutes: 90, sharedMinutes: 0 }]);
-  assert.equal(s.cross.some((c) => c.label === "カフェ"), false, "場所はながらの重なりに入れない");
+  assert.equal(s.nagaraTotals.some((n) => n.label === "カフェ"), false, "場所はながらの重なりに入れない");
 });
 
 test("書式：時間・割合・差", () => {
@@ -267,7 +254,7 @@ test("細分類は手で入れたものだけ。題名・色・時刻からは�
   assert.equal(s.byDetail["1 "], 30);
 });
 
-test("3段（v1.13.0）：大分類→カテゴリ→細分類。細分類なしはカテゴリの中の「細分類なし」1行、手で入れた細分類が無いカテゴリは開かない", () => {
+test("1カテゴリなら大分類の直下に細分類が並ぶ", () => {
   const events = [
     ev("holiday", "仕事", "2026-10-12T09:00", "2026-10-12T12:00", { colorId: "11", source: "app", subcategory: "休日出勤" }),
     ev("g-sleep", "睡眠", "2026-10-12T00:00", "2026-10-12T06:00", { colorId: "1", source: "google" }),
@@ -281,11 +268,12 @@ test("3段（v1.13.0）：大分類→カテゴリ→細分類。細分類なし
   assert.deepEqual(sleep.children.map((c) => [c.name, c.minutes]), [[categoryName("1", settings), 720]]);
   assert.deepEqual(sleep.children[0].details.map((d) => [d.name, d.named, d.minutes]).sort(), [["仮眠", true, 360], ["細分類なし", false, 360]]);
   const life = bd.parents.find((p) => p.name === "生活")!;
-  assert.deepEqual(life.children.map((c) => [c.name, c.details.length]), [[categoryName("3", settings), 0]], "手で入れた細分類が無ければ開かない");
+  assert.deepEqual(life.children.map((c) => [c.name, c.details.length]), [[categoryName("3", settings), 1]], "1カテゴリなら細分類なしを表示する");
   const rows = buildDiffRows(s, computeReview([], [], shiftPeriod(week, -1), false), settings);
-  assert.ok(rows.some((r) => r.name === categoryName("1", settings) && r.depth === 1 && r.parent === "睡眠"));
-  assert.ok(rows.some((r) => r.name === "細分類なし" && r.depth === 2));
+  assert.ok(rows.some((r) => r.name === "仮眠" && r.depth === 1 && r.parent === "睡眠"));
+  assert.ok(rows.some((r) => r.name === `${categoryName("1", settings)}（細分類なし）` && r.depth === 1));
   assert.ok(!rows.some((r) => r.depth === 2 && r.parent === "生活"));
+  assert.ok(stackedBarSeries(s, { type: "parent", name: "睡眠" }, settings).some((day) => day.segments.some((segment) => segment.label === "仮眠")));
 });
 
 test("3段（v1.13.0）：同じ名前の細分類も、カテゴリが違えば別の行。推移は大分類ならカテゴリ、カテゴリなら細分類を積む", () => {

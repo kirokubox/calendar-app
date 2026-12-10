@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { PointerEvent } from "react";
-import { COLOR_KEYS } from "./constants";
+import { savedRecordItems } from "./recordItems";
 import { parentColorOf, parentNamesOf } from "./parentLogic";
 import { formatShortDate } from "./dateUtils";
 import { displayTitle } from "./eventLogic";
@@ -13,7 +13,7 @@ import { placeReviewHiddenOf } from "./placeLogic";
 import { PieChart, StackedBarChart, StackedDetailPanel, type PieSlice } from "./ReviewCharts";
 import { availableReviewSections, hiddenReviewSections, isReviewSectionVisible, moveReviewSection, reviewSectionOrder, REVIEW_SECTIONS } from "./reviewSections";
 import {
-  defaultBarTarget, barTargetId, buildBreakdown, minutesPerDay, buildDiffRows, categoryName, computeReview, formatDuration, formatPercent, formatShare,
+  activeCategoryKeys, nagaraActivityRows, defaultBarTarget, barTargetId, buildBreakdown, minutesPerDay, buildDiffRows, categoryName, computeReview, formatDuration, formatPercent, formatShare,
   detailColor, equivalentPreviousCutoff, formatSigned, parentOf, periodCutoff, periodLabel, periodOf, planOnlyReviewEvents, shiftPeriod, stackedBarSeries,
   unconfirmedInPeriod, type BarTarget, type PeriodKind,
 } from "./reviewLogic";
@@ -39,17 +39,6 @@ interface Props {
 
 const KIND_LABEL: Record<PeriodKind, string> = { week: "週", month: "月", year: "年" };
 
-/** 並びを保ったまま、同じキーの行を最初に出た位置へ寄せる（表のグループ見出し用） */
-function groupByFirstAppearance<T>(rows: T[], keyOf: (row: T) => string): T[] {
-  const groups = new Map<string, T[]>();
-  for (const r of rows) {
-    const k = keyOf(r);
-    const g = groups.get(k);
-    if (g) g.push(r); else groups.set(k, [r]);
-  }
-  return [...groups.values()].flat();
-}
-
 /** 振り返り画面：時間構成（円グラフ）・前期間との差・棒グラフ・ながら/場所・未確定の予定 */
 export default function ReviewView({ events, nagara, markers, activeSleep = null, settings, nowLocal, kind, anchor, onChange, onBack, onOpenEvent, onOpenPerson, onSaveSettings }: Props) {
   const [drill, setDrill] = useState<ParentCategory | null>(null);
@@ -74,6 +63,10 @@ export default function ReviewView({ events, nagara, markers, activeSleep = null
   }, [settings.reviewSectionOrder]);
   // 推移グラフで押した日・月（v1.5.0）。期間や対象を切り替えたら外れるよう、そのときの条件ごと覚える
   const [trendPick, setTrendPick] = useState<{ ctx: string; date: string } | null>(null);
+  const [openNagara, setOpenNagara] = useState<string | null>(null);
+  const nagaraListScroll = useRef(0);
+  const overviewBody = useRef<HTMLDivElement>(null);
+  const detailBody = useRef<HTMLDivElement>(null);
   const [nagaraPick, setNagaraPick] = useState<{ ctx: string; date: string } | null>(null);
 
   const period = useMemo(() => periodOf(kind, anchor, settings.weekStartDay), [kind, anchor, settings.weekStartDay]);
@@ -93,7 +86,10 @@ export default function ReviewView({ events, nagara, markers, activeSleep = null
   // 差の横棒で開いているカテゴリ（v2.3.0。押すとその中の細分類の棒が開く）
   const [openDiffCategory, setOpenDiffCategory] = useState<string | null>(null);
   const categoryColorMap = useMemo(() => new Map(breakdown.parents.flatMap((p) => p.children.map((c) => [c.key, c.color] as const))), [breakdown]);
-  const stackedBars = useMemo(() => stackedBarSeries(stats, target, settings), [stats, target, settings]);
+  const effectiveTarget = target.type === "color" && activeCategoryKeys(stats, parentOf(target.key, settings), settings).length <= 1
+    ? { type: "parent" as const, name: parentOf(target.key, settings) }
+    : target;
+  const stackedBars = useMemo(() => stackedBarSeries(stats, effectiveTarget, settings), [stats, effectiveTarget, settings]);
   const trendBars = useMemo(() => kind === "year" ? monthlyTrend(stackedBars) : stackedBars, [kind, stackedBars]);
   const months = useMemo(() => kind === "year" ? yearMonths(stats, settings) : [], [kind, stats, settings]);
   const topPeople = useMemo(() => yearPeople(reviewEvents, period, cutoff, nowLocal, includeRoutine, settings), [reviewEvents, period, cutoff, nowLocal, includeRoutine, settings]);
@@ -109,22 +105,25 @@ export default function ReviewView({ events, nagara, markers, activeSleep = null
     () => travel.length === 0 ? suggestPairs(markers, settings.markerPairs ?? [], sleeps, nowLocal.slice(0, 10))[0] ?? null : null,
     [travel.length, markers, settings.markerPairs, sleeps, nowLocal],
   );
-  const nagaraBars = useMemo(() => stats.perDay.map((d) => ({
-    date: d.date,
-    segments: stats.nagaraTotals
-      .map((n) => ({ key: n.label, label: n.label, minutes: d.byNagara[n.label] ?? 0, color: detailColor(`nagara:${n.label}`) }))
-      .filter((s) => s.minutes > 0),
-  })), [stats]);
+  const selectedNagara = stats.nagaraTotals.find((n) => n.label === openNagara);
+  const nagaraTrend = useMemo(() => {
+    const days = stackedBarSeries(stats, { type: "nagara" }, settings).map((day) => ({
+      ...day, segments: day.segments.filter((segment) => segment.key === openNagara),
+    }));
+    return kind === "year" ? monthlyTrend(days) : days;
+  }, [stats, settings, openNagara, kind]);
   const trendCtx = `${kind}|${period.start}|${barTargetId(target)}|${settings.planOnly ? 1 : 0}`;
-  const nagaraCtx = `${kind}|${period.start}`;
+  const nagaraCtx = `${kind}|${period.start}|${openNagara}`;
   const trendSelected = trendPick?.ctx === trendCtx ? trendPick.date : null;
-  const nagaraTrend = useMemo(() => kind === "year" ? monthlyTrend(nagaraBars) : nagaraBars, [kind, nagaraBars]);
   const nagaraSelected = nagaraPick?.ctx === nagaraCtx ? nagaraPick.date : null;
-  // 条件が変わったら選択を捨てる（元の対象へ戻っても、前に選んだ棒は出さない）
   useEffect(() => setTrendPick(null), [trendCtx]);
   useEffect(() => setNagaraPick(null), [nagaraCtx]);
-  const trendDay = trendSelected ? trendBars.find((d) => d.date === trendSelected) ?? null : null;
-  const nagaraDay = nagaraSelected ? nagaraTrend.find((d) => d.date === nagaraSelected) ?? null : null;
+  useEffect(() => {
+    if (selectedNagara) detailBody.current?.scrollTo(0, 0);
+    else overviewBody.current?.scrollTo(0, nagaraListScroll.current);
+  }, [selectedNagara?.label]);
+  const trendDay = trendBars.find((d) => d.date === trendSelected);
+  const nagaraDay = nagaraTrend.find((d) => d.date === nagaraSelected);
   const unconfirmed = useMemo(() => settings.planOnly ? [] : unconfirmedInPeriod(events, period, nowLocal), [events, period, nowLocal, settings.planOnly]);
 
   const total = breakdown.totalMinutes;
@@ -139,8 +138,9 @@ export default function ReviewView({ events, nagara, markers, activeSleep = null
 
   // 予定だけで使うときは「記録していない」ではなく「予定が無い」時間なので、名前だけ変える（数え方は同じ）
   const unrecordedLabel = settings.planOnly ? "予定なし" : "未記録";
-  const slices: PieSlice[] = drilledCat
-    ? drilledCat.details.map((d) => ({ key: d.key, label: d.name, value: d.minutes, color: d.color }))
+  const detailRows = drilled?.directDetails ?? drilledCat?.details;
+  const slices: PieSlice[] = detailRows
+    ? detailRows.map((d) => ({ key: d.key, label: d.name, value: d.minutes, color: d.color }))
     : drilled
     ? drilled.children.map((c) => ({ key: c.key, label: c.name, value: c.minutes, color: c.color }))
     : [
@@ -148,11 +148,10 @@ export default function ReviewView({ events, nagara, markers, activeSleep = null
         { key: "未記録", label: unrecordedLabel, value: breakdown.unrecorded.minutes, color: parentColorOf("未記録", settings) },
       ];
 
-  const nameOf = (key: string) => (key === "none" ? "主行動なし" : categoryName(key, settings));
   const visible = (key: string) => isReviewSectionVisible(settings, key);
   const selectedParent = target.type === "parent" ? target.name : target.type === "color" ? parentOf(target.key, settings) : null;
-  // 名前の無い色は「他の色」にまとまるので、2段目には出さない
-  const parentColors = selectedParent ? COLOR_KEYS.filter((k) => parentOf(k, settings) === selectedParent && (settings.colorLabels[k] ?? "").trim() !== "") : [];
+  const parentColors = selectedParent ? activeCategoryKeys(stats, selectedParent, settings) : [];
+  const showNagaraTarget = !settings.planOnly && savedRecordItems(settings).nagara;
   const toggleSection = (key: string) => {
     const current = hiddenReviewSections(settings);
     const next = current.includes(key) ? current.filter((item) => item !== key) : [...current, key];
@@ -191,6 +190,35 @@ export default function ReviewView({ events, nagara, markers, activeSleep = null
     </div>
   );
 
+  if (selectedNagara) {
+    return <div className="review">
+      <header className="topbar">
+        <div className="topbar-row">
+          <button type="button" className="text-btn" onClick={() => setOpenNagara(null)}><Icon name="arrow-left" size={18} />戻る</button>
+          <h1 className="settings-title">{selectedNagara.label}</h1>
+        </div>
+      </header>
+      <div className="settings-body review-body" ref={detailBody}>
+        <section>
+          <h2>{kind === "year" ? "月ごとの推移" : "日ごとの推移"}</h2>
+          <StackedBarChart days={nagaraTrend} monthly={kind === "year"} selected={nagaraSelected} onSelect={(date) => setNagaraPick(date ? { ctx: nagaraCtx, date } : null)} />
+          {nagaraDay && <StackedDetailPanel day={nagaraDay} monthly={kind === "year"} />}
+        </section>
+        <section>
+          <h2>何をしながら</h2>
+          <table className="data-table">
+            <thead><tr><th>分類</th><th>時間</th></tr></thead>
+            <tbody>{nagaraActivityRows(selectedNagara.activities).map((row) => (
+              <tr key={row.key} className={row.depth > 0 ? "child" : ""}>
+                <td>{row.depth === 2 ? "　└ " : row.depth === 1 ? "└ " : ""}{row.name}</td>
+                <td className="nw">{formatDuration(row.minutes)}</td>
+              </tr>
+            ))}</tbody>
+          </table>
+        </section>
+      </div>
+    </div>;
+  }
   return (
     <div className="review">
       <header className="topbar">
@@ -215,7 +243,7 @@ export default function ReviewView({ events, nagara, markers, activeSleep = null
         </div>
       </header>
 
-      <div className="settings-body review-body">
+      <div className="settings-body review-body" ref={overviewBody}>
         {settings.planOnly && <p className="hint">予定で数えています（中止した予定を除く）。</p>}
         {kind === "year" && <section>
           <h2>12か月の時間構成</h2>
@@ -241,15 +269,15 @@ export default function ReviewView({ events, nagara, markers, activeSleep = null
           {drilled && (
             <button type="button" className="secondary-btn small" onClick={() => drilledCat ? setDrillCat(null) : openParent(null)}><Icon name="arrow-left" size={16} />戻る</button>
           )}
-          <PieChart slices={slices} onSelect={drilledCat ? undefined : drilled
+          <PieChart slices={slices} onSelect={detailRows ? undefined : drilled
             ? (key) => { if (drilled.children.some((c) => c.key === key && c.details.length > 0)) setDrillCat(key); }
             : (key) => { if (key !== "未記録") openParent(key as ParentCategory); }} />
           {!drilled && <p className="hint">全体 <span className="nw">{formatDuration(total)}</span></p>}
           <ul className="share-list">
-            {drilledCat
-              ? drilledCat.details.map((d) => (
+            {detailRows && drilled
+              ? detailRows.map((d) => (
                   <li key={d.key}>
-                    <ShareDetail color={d.color} name={d.name} minutes={d.minutes} days={d.days} total={total} scopeName={drilledCat.name} scopeMinutes={drilledCat.minutes} />
+                    <ShareDetail color={d.color} name={d.name} minutes={d.minutes} days={d.days} total={total} scopeName={drilledCat?.name ?? drilled.name} scopeMinutes={drilledCat?.minutes ?? drilled.minutes} />
                   </li>
                 ))
               : drilled
@@ -301,7 +329,7 @@ export default function ReviewView({ events, nagara, markers, activeSleep = null
               return (
                 <li key={b.name} className="diff-bar">
                   {b.children.length > 0
-                    ? <button type="button" className="diff-bar-btn" aria-expanded={open} aria-label={`${label}の中のカテゴリを${open ? "閉じる" : "見る"}`} onClick={() => setOpenDiff(open ? null : b.name)}>
+                    ? <button type="button" className="diff-bar-btn" aria-expanded={open} aria-label={`${label}の内訳を${open ? "閉じる" : "見る"}`} onClick={() => setOpenDiff(open ? null : b.name)}>
                         <DiffBarBody bar={b} label={label} color={color} chevron={open ? "chevron-up" : "chevron-down"} />
                       </button>
                     : <DiffBarBody bar={b} label={label} color={color} />}
@@ -363,10 +391,11 @@ export default function ReviewView({ events, nagara, markers, activeSleep = null
                 <button key={p} type="button" className={selectedParent === p ? "on" : ""} aria-pressed={selectedParent === p} onClick={() => setTarget({ type: "parent", name: p })}>{p}</button>
               ))}
               <button type="button" className={target.type === "people" ? "on" : ""} aria-pressed={target.type === "people"} onClick={() => setTarget({ type: "people" })}>人</button>
+              {showNagaraTarget && <button type="button" className={target.type === "nagara" ? "on" : ""} aria-pressed={target.type === "nagara"} onClick={() => setTarget({ type: "nagara" })}>ながら</button>}
             </div>
             {selectedParent && parentColors.length > 1 && (
               <div className="filter-chips sub" role="group" aria-label={`${selectedParent}の中のカテゴリ`}>
-                <button type="button" className={target.type === "parent" ? "on" : ""} aria-pressed={target.type === "parent"} onClick={() => setTarget({ type: "parent", name: selectedParent })}>すべて</button>
+                <button type="button" className={effectiveTarget.type === "parent" ? "on" : ""} aria-pressed={effectiveTarget.type === "parent"} onClick={() => setTarget({ type: "parent", name: selectedParent })}>すべて</button>
                 {parentColors.map((k) => (
                   <button key={k} type="button" className={barTargetId(target) === `color:${k}` ? "on" : ""} aria-pressed={barTargetId(target) === `color:${k}`} onClick={() => setTarget({ type: "color", key: k })}>{categoryName(k, settings)}</button>
                 ))}
@@ -380,59 +409,28 @@ export default function ReviewView({ events, nagara, markers, activeSleep = null
               <span key={s.key}><i style={{ background: s.color }} />{s.label}</span>
             ))}
           </div>
-          <p className="hint">主行動のみ。日をまたぐ予定は0時で分けて数えます。{kind === "year" ? "月" : "日"}を押すと、その{kind === "year" ? "月" : "日"}の内訳が出ます。</p>
+          <p className="hint">{target.type === "nagara" ? "ながらの時間（主の記録とは別に数えます）" : "主行動のみ。日をまたぐ予定は0時で分けて数えます。"} {kind === "year" ? "月" : "日"}を押すと、その{kind === "year" ? "月" : "日"}の内訳が出ます。</p>
         </section>}
 
         {visible("nagara") && <section style={{ order: sectionOrder.indexOf("nagara") + 1 }}>
-          <h2>ながら・重なり</h2>
-          <h3>ながら（ラベル別の合計・日ごとの推移）</h3>
+          <h2>ながら</h2>
           {stats.nagaraTotals.length === 0 ? <p className="hint">この期間のながらはありません。</p> : (
-            <table className="data-table">
-              <tbody>
-                {stats.nagaraTotals.map((n) => <tr key={n.label}><td>{n.label}</td><td>{formatDuration(n.minutes)}</td></tr>)}
-              </tbody>
-            </table>
-          )}
-          {stats.nagaraTotals.length > 0 && (
-            <div className="nagara-trend">
-              <StackedBarChart days={nagaraTrend} monthly={kind === "year"} selected={nagaraSelected} onSelect={(date) => setNagaraPick(date ? { ctx: nagaraCtx, date } : null)} />
-              {nagaraDay && <StackedDetailPanel day={nagaraDay} monthly={kind === "year"} />}
-              <div className="stack-legend">
-                {stats.nagaraTotals.map((n) => (
-                  <span key={n.label}><i style={{ background: detailColor(`nagara:${n.label}`) }} />{n.label}</span>
-                ))}
-              </div>
-              <p className="hint">同じ時間に複数のながらがある場合は、それぞれの時間として積み上がります。</p>
-            </div>
-          )}
-          <h3>主行動カテゴリ × ながら</h3>
-          {stats.cross.length === 0 ? <p className="hint">なし</p> : (
-            <div className="table-scroll">
-              <table className="data-table">
-                <thead><tr><th>主行動</th><th>ながら</th><th>時間</th></tr></thead>
-                <tbody>
-                  {/* v1.7.0：同じカテゴリの行をまとめ、カテゴリ名は最初の行だけに出す */}
-                  {groupByFirstAppearance(stats.cross, (c) => c.row).map((c, i, rows) => {
-                    const cont = i > 0 && rows[i - 1].row === c.row;
-                    return <tr key={`${c.row}-${c.label}`}><td>{cont ? "" : nameOf(c.row)}</td><td>{c.label}</td><td>{formatDuration(c.minutes)}</td></tr>;
-                  })}
-                </tbody>
-              </table>
-            </div>
-          )}
-          <h3>ながら側から見る</h3>
-          <p className="hint">主行動＝タイトルが同じ実績。流れに含む＝「A→B」などタイトルの一部にある実績。ながら＝それ以外の時間。</p>
-          {stats.sideBySide.length === 0 ? <p className="hint">なし</p> : (
-            <div className="table-scroll">
-              <table className="data-table">
-                <thead><tr><th>ラベル</th><th>主行動</th><th>流れに含む</th><th>ながら</th></tr></thead>
-                <tbody>
-                  {stats.sideBySide.map((s) => (
-                    <tr key={s.label}><td>{s.label}</td><td>{formatDuration(s.asMain)}</td><td>{formatDuration(s.inFlow)}</td><td>{formatDuration(s.asNagara)}</td></tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <ul className="share-list">{stats.nagaraTotals.map((n) => {
+              const top = nagaraActivityRows(n.activities).filter((row) => row.depth > 0 && row.leaf)
+                .sort((a, b) => b.minutes - a.minutes).slice(0, 2);
+              return <li key={n.label}>
+                <button type="button" className="share-btn" onClick={() => {
+                  nagaraListScroll.current = overviewBody.current?.scrollTop ?? 0;
+                  setOpenNagara(n.label);
+                }}>
+                  <span className="nagara-label">{n.label}
+                    {top.length > 0 && <small className="nagara-summary">{top.map((row) => `${row.name} ${formatDuration(row.minutes)}`).join("／")}</small>}
+                  </span>
+                  <span className="share-val nw">{formatDuration(n.minutes)}・{n.days}日</span>
+                  <span className="share-chev"><Icon name="chevron-right" size={16} /></span>
+                </button>
+              </li>;
+            })}</ul>
           )}
         </section>}
 

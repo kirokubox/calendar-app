@@ -94,7 +94,7 @@ test("継続中のセッション：日をまたいでも、それぞれの日�
 test("集計：継続中のセッションは現在時刻（集計の終わり）まで数える", () => {
   const open = ng("o", "YouTube", { start: "2026-10-08T20:00" });
   const s = computeReview([], [open], WEEK, true, "2026-10-08T22:00");
-  assert.deepEqual(s.nagaraTotals, [{ label: "YouTube", minutes: 120 }]);
+  assert.deepEqual(s.nagaraTotals.map(({ label, minutes }) => ({ label, minutes })), [{ label: "YouTube", minutes: 120 }]);
 });
 
 test("集計：同じラベルのセッションとイベントのながらが重なっても、和集合で1回だけ数える", () => {
@@ -104,30 +104,20 @@ test("集計：同じラベルのセッションとイベントのながらが�
     ng("a", "YouTube", { eventId: "e1" }),
   ];
   const s = computeReview(events, nagara, WEEK);
-  assert.deepEqual(s.nagaraTotals, [{ label: "YouTube", minutes: 180 }]);
+  assert.deepEqual(s.nagaraTotals.map(({ label, minutes }) => ({ label, minutes })), [{ label: "YouTube", minutes: 180 }]);
 });
 
-test("集計：セッション中にそのラベルがメインのイベントになった区間は、ながらから除き、メインとして残す", () => {
-  const events = [
-    ev("e1", "日記・振り返り", "2026-10-08T20:00", "2026-10-08T21:00", { colorId: "9" }),
-    ev("e2", "YouTube", "2026-10-08T21:00", "2026-10-08T22:00"),
-    ev("e3", "買い物→帰宅", "2026-10-08T22:00", "2026-10-08T23:00", { colorId: "3" }),
-  ];
-  const nagara = [ng("s", "YouTube", { start: "2026-10-08T20:00", end: "2026-10-08T23:00" })];
+test("ながら：日をまたいでも題名に左右されず、分類の時間と日数に集計する", () => {
+  const events = [ev("e1", "工作→ラジオ", "2026-10-08T23:00", "2026-10-09T00:30", { colorId: "3", subcategory: "紙細工" })];
+  const nagara = [ng("s", "ラジオ", { start: "2026-10-08T23:30", end: "2026-10-09T01:00" })];
   const s = computeReview(events, nagara, WEEK);
-  assert.deepEqual(s.nagaraTotals, [{ label: "YouTube", minutes: 180 }], "セッション＝続いていた総時間");
-  assert.deepEqual(s.sideBySide, [{ label: "YouTube", asMain: 60, inFlow: 0, asNagara: 120, nagaraTotal: 180 }]);
-  // 主行動 × ながら：YouTube自身が主行動の1時間は組にしない
-  assert.deepEqual(s.cross.map((c) => [c.row, c.label, c.minutes]), [["3", "YouTube", 60], ["9", "YouTube", 60]]);
-  // 時間構成には足さない（3時間のまま）
-  assert.equal(Object.values(s.byColor).reduce((a, b) => a + b, 0), 180);
-});
-
-test("集計：複合タイトルにラベルが含まれるときは「流れに含む」。時間を均等割りしない", () => {
-  const events = [ev("e1", "日記・振り返り→YouTube→買い物→帰宅", "2026-10-08T20:00", "2026-10-08T21:15", { colorId: "3" })];
-  const nagara = [ng("s", "YouTube", { start: "2026-10-08T20:45", end: "2026-10-08T22:00" })];
-  const s = computeReview(events, nagara, WEEK);
-  assert.deepEqual(s.sideBySide, [{ label: "YouTube", asMain: 0, inFlow: 75, asNagara: 45, nagaraTotal: 75 }]);
+  const [total] = s.nagaraTotals;
+  assert.equal(total.days, 2);
+  assert.equal(total.minutes, 90);
+  assert.equal(total.activities.parents[0].directDetails?.[0].name, "紙細工");
+  assert.equal(total.activities.parents[0].minutes, 60);
+  assert.equal(total.activities.unrecorded.minutes, 30);
+  assert.deepEqual(s.perDay.map((day) => day.byNagara["ラジオ"] ?? 0).filter(Boolean), [30, 60]);
 });
 
 test("集計：場所ごとの時間はイベントの場所欄も数える。複数の場所は別枠にして二重計上しない", () => {
@@ -304,10 +294,11 @@ test("Markdown：継続中のセッション・重なっていたセッション
   assert.ok(md.includes("ながらセッション「YouTube」：2026-10-08 20:00〜"));
   assert.ok(md.includes("睡眠：2026-10-08 22:10〜"));
   assert.ok(md.includes("| YouTube | 2時間30分 |"), "継続中は書き出し時刻まで");
-  assert.ok(md.includes("| YouTube | 1時間 | 0分 | 1時間30分 |"), "メイン1時間・ながら1時間30分");
+  assert.ok(md.includes("**YouTube：何をしながら**"));
+  assert.ok(!md.includes("ながら側から見る"));
   assert.ok(md.includes("| 20:00–22:30 | ながらセッション（継続中） |"));
   assert.ok(md.includes("| 日記・振り返り | （セッション：YouTube） | 家 |"), "重なっていたセッションを明細に出す");
-  assert.ok(md.includes("| YouTube |  | 家 |"), "タイトルと同じラベルは繰り返さない");
+  assert.ok(md.includes("| YouTube | （セッション：YouTube） | 家 |"), "題名と同じラベルも区間で数える");
   assert.ok(md.includes("| 家 | 2時間 | 0分 |"));
   assert.ok(md.includes("## 6. マーカー（時刻だけの記録）"));
   assert.ok(md.includes("| 2026-10-08 | 08:40 | 会社着 | 家を出た（07:25） | 1時間15分 |"));

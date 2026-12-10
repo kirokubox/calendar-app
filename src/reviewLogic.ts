@@ -1,9 +1,9 @@
+import { defaultSettings } from "./constants.js";
 // 振り返り（集計）の純粋ロジック：期間・主行動の等分スイープ・未記録・前期間差・棒グラフ・ながら交差・書式。
 import { colorDisplayName } from "./colors.js";
 import { parentNamesOf, parentOf, sleepParentOf } from "./parentLogic.js";
 import { isHoliday } from "./holidays.js";
 import { addDays, addMonths, diffDays, formatMonthLabel, formatShortDate, startOfMonth, startOfWeek, toLocal } from "./dateUtils.js";
-import { titleTokens } from "./eventLogic.js";
 import { eventMap, resolveNagara } from "./nagaraLogic.js";
 import { diffSnapshots, isUnconfirmed, linkedPlanIds, snapshotOf, type SnapshotDiff } from "./planLogic.js";
 import { UNCLASSIFIED, placeKindOf } from "./placeLogic.js";
@@ -110,11 +110,7 @@ interface MainSpan extends Span {
   ev: CalendarEvent;
   key: string;
   people: boolean;
-  title: string;
   detailOverride: string | null;
-  source: CalendarEvent["source"];
-  /** タイトルを「→」「▶」「/」で区切った要素 */
-  tokens: Set<string>;
 }
 interface LabelSpan extends Span {
   label: string;
@@ -158,11 +154,9 @@ export interface LabelMinutes {
   minutes: number;
 }
 
-export interface CrossRow {
-  /** 主行動の色キー。主行動がない時間は "none" */
-  row: string;
-  label: string;
-  minutes: number;
+export interface NagaraSummary extends LabelMinutes {
+  days: number;
+  activities: Breakdown;
 }
 
 /** 場所ごとの時間。場所が1つだけのイベント＋場所セッションと、複数の場所を持つイベントを分けて持つ（二重計上しない） */
@@ -174,18 +168,6 @@ export interface PlaceMinutes {
   sharedMinutes: number;
 }
 
-export interface SideBySide {
-  label: string;
-  /** 主行動として（タイトルが完全一致する実績）の時間 */
-  asMain: number;
-  /** 主行動の流れに含む（「A→B」「A/B」のタイトルの一部に出てくる実績）の時間。切り替え時刻は分からないので配分しない */
-  inFlow: number;
-  /** ながらとして。主行動のタイトルにラベルが出てくる区間（完全一致・流れの一部）は除く */
-  asNagara: number;
-  /** ながらとしての合計（除く前） */
-  nagaraTotal: number;
-}
-
 export interface ReviewStats {
   periodMinutes: number;
   unrecorded: number;
@@ -195,12 +177,10 @@ export interface ReviewStats {
   /** 人がいる時間（主行動のうち people が空でないもの。等分後） */
   peopleMinutes: number;
   perDay: DayStat[];
-  nagaraTotals: LabelMinutes[];
+  nagaraTotals: NagaraSummary[];
   placeTotals: PlaceMinutes[];
   /** 場所の大分類ごとの時間（label は大分類か「未分類」）。場所が複数でも大分類が1つなら「その大分類だけ」に入る */
   placeKindTotals: PlaceMinutes[];
-  cross: CrossRow[];
-  sideBySide: SideBySide[];
 }
 
 const SEP = "\u0000";
@@ -224,9 +204,7 @@ export function computeReview(events: CalendarEvent[], nagara: Nagara[], period:
     const t = Math.min(absMin(e.end), P1);
     if (t <= s) continue;
     mains.push({
-      s, t, ev: e, key: colorKeyOf(e), people: e.people.length > 0, title: e.title.trim(),
-      detailOverride: e.subcategory, source: e.source,
-      tokens: new Set(titleTokens(e.title)),
+      s, t, ev: e, key: colorKeyOf(e), people: e.people.length > 0, detailOverride: e.subcategory,
     });
   }
   // 継続中のセッションは、集計の終わり（現在の期間は現在時刻）まで続いているものとして数える
@@ -266,14 +244,14 @@ export function computeReview(events: CalendarEvent[], nagara: Nagara[], period:
     }
   }
   const mergedNagara: LabelSpan[] = [];
-  const nagaraTotals: LabelMinutes[] = [];
+  const nagaraLabels: LabelMinutes[] = [];
   for (const [label, spans] of nagaraSpans) {
     let total = 0;
     for (const sp of mergeSpans(spans)) {
       mergedNagara.push({ label, s: sp.s, t: sp.t });
       total += sp.t - sp.s;
     }
-    nagaraTotals.push({ label, minutes: total });
+    nagaraLabels.push({ label, minutes: total });
   }
   const spanTotal = (spans: Span[] | undefined) => mergeSpans(spans ?? []).reduce((sum, sp) => sum + (sp.t - sp.s), 0);
   const placeTotals: PlaceMinutes[] = [...new Set([...placeSpans.keys(), ...placeSharedSpans.keys()])].map((label) => ({
@@ -283,7 +261,7 @@ export function computeReview(events: CalendarEvent[], nagara: Nagara[], period:
     label, minutes: spanTotal(kindSpans.get(label)), sharedMinutes: spanTotal(kindSharedSpans.get(label)),
   }));
   const byMinutesDesc = (a: LabelMinutes, b: LabelMinutes) => b.minutes - a.minutes || a.label.localeCompare(b.label);
-  nagaraTotals.sort(byMinutesDesc);
+  nagaraLabels.sort(byMinutesDesc);
   const byPlaceMinutes = (a: PlaceMinutes, b: PlaceMinutes) =>
     b.minutes + b.sharedMinutes - (a.minutes + a.sharedMinutes) || b.minutes - a.minutes || a.label.localeCompare(b.label);
   placeTotals.sort(byPlaceMinutes);
@@ -309,12 +287,13 @@ export function computeReview(events: CalendarEvent[], nagara: Nagara[], period:
   const byDetail: Record<string, number> = {};
   let unrecorded = 0;
   let peopleMinutes = 0;
-  const perDay: DayStat[] = dayKeys.map((date) => ({ date, byColor: {}, byDetail: {}, byNagara: {}, people: 0, unrecorded: 0 }));
-  const crossMap = new Map<string, number>();
-  const mainByTitle = new Map<string, number>();
-  const flowByLabel = new Map<string, number>();
-  const nagaraOnly = new Map<string, number>();
-  const nagaraLabelSet = new Set(nagaraTotals.map((x) => x.label));
+  const perDay: DayStat[] = dayKeys.map((date) => ({ date, byColor: {}, byDetail: {}, byNagara: Object.create(null) as Record<string, number>, people: 0, unrecorded: 0 }));
+  const activityTotals = new Map(nagaraLabels.map(({ label }) => [label, {
+    byColor: {} as Record<string, number>,
+    byDetail: {} as Record<string, number>,
+    unrecorded: 0,
+    days: new Set<string>(),
+  }]));
 
   let mi = 0;
   let li = 0;
@@ -346,52 +325,31 @@ export function computeReview(events: CalendarEvent[], nagara: Nagara[], period:
           peopleMinutes += share;
           day.people += share;
         }
-        if (!detail) continue;
-        if (nagaraLabelSet.has(m.title)) mainByTitle.set(m.title, (mainByTitle.get(m.title) ?? 0) + share);
-        for (const token of m.tokens) {
-          if (token !== m.title && nagaraLabelSet.has(token)) flowByLabel.set(token, (flowByLabel.get(token) ?? 0) + share);
-        }
       }
     }
-    if (!detail) continue;
-    for (const l of activeL) {
-      if (k === 0) {
-        const ck = `none${SEP}${l.label}`;
-        crossMap.set(ck, (crossMap.get(ck) ?? 0) + len);
-      } else {
-        const share = len / k;
-        for (const m of activeM) {
-          // そのラベル自体が主行動のときは、「主行動 × ながら」の組にしない
-          if (m.title === l.label) continue;
-          const ck = `${m.key}${SEP}${l.label}`;
-          crossMap.set(ck, (crossMap.get(ck) ?? 0) + share);
-        }
+    for (const { label } of activeL) {
+      day.byNagara[label] = (day.byNagara[label] ?? 0) + len;
+      const activity = activityTotals.get(label)!;
+      activity.days.add(day.date);
+      if (k === 0) activity.unrecorded += len;
+      for (const m of activeM) {
+        const key = `${m.key}${SEP}${subcategoryAt(m)}`;
+        activity.byColor[m.key] = (activity.byColor[m.key] ?? 0) + len / k;
+        activity.byDetail[key] = (activity.byDetail[key] ?? 0) + len / k;
       }
-      // 主行動のタイトルにラベルが出てくる区間（完全一致・流れの一部）は、ながらとしては数えない
-      if (activeM.some((m) => m.title === l.label || m.tokens.has(l.label))) continue;
-      nagaraOnly.set(l.label, (nagaraOnly.get(l.label) ?? 0) + len);
-      day.byNagara[l.label] = (day.byNagara[l.label] ?? 0) + len;
     }
   }
 
-  const cross: CrossRow[] = [];
-  for (const [k, minutes] of crossMap) {
-    const [row, label] = k.split(SEP);
-    cross.push({ row, label, minutes });
-  }
-  cross.sort((a, b) => b.minutes - a.minutes || a.row.localeCompare(b.row) || a.label.localeCompare(b.label));
-  const sideBySide: SideBySide[] = nagaraTotals.map((n) => ({
-    label: n.label,
-    asMain: mainByTitle.get(n.label) ?? 0,
-    inFlow: flowByLabel.get(n.label) ?? 0,
-    asNagara: nagaraOnly.get(n.label) ?? 0,
-    nagaraTotal: n.minutes,
-  }));
-
-  return { periodMinutes: P1 - P0, unrecorded, byColor, byDetail, peopleMinutes, perDay, nagaraTotals, placeTotals, placeKindTotals, cross, sideBySide };
+  const nagaraTotals = nagaraLabels.map((entry) => {
+    const activity = activityTotals.get(entry.label)!;
+    return {
+      ...entry,
+      days: activity.days.size,
+      activities: buildBreakdown({ ...activity, periodMinutes: entry.minutes, perDay: [] }, settings ?? defaultSettings()),
+    };
+  });
+  return { periodMinutes: P1 - P0, unrecorded, byColor, byDetail, peopleMinutes, perDay, nagaraTotals, placeTotals, placeKindTotals };
 }
-
-/** 場所欄のうち、移動中を表す言葉（乗り物・徒歩） */
 
 /** 細分類は手で入れたものだけ（v1.8.0。題名の言葉・色・時刻から決める自動の分類は、本人前提なので外した） */
 function subcategoryAt(m: MainSpan): string {
@@ -437,6 +395,7 @@ export interface BreakdownParent {
   minutes: number;
   ratio: number;
   children: BreakdownChild[];
+  directDetails?: BreakdownDetail[];
 }
 export interface Breakdown {
   totalMinutes: number;
@@ -444,7 +403,22 @@ export interface Breakdown {
   unrecorded: { minutes: number; ratio: number };
 }
 
+type BreakdownStats = Pick<ReviewStats, "periodMinutes" | "unrecorded" | "byColor" | "byDetail" | "perDay">;
+
 const EPS = 1e-9;
+
+export function activeCategoryKeys(stats: Pick<ReviewStats, "byColor">, parent: ParentCategory, settings: Settings): string[] {
+  return Object.keys(stats.byColor).filter((key) => stats.byColor[key] > EPS && parentOf(key, settings) === parent);
+}
+
+function singleActiveCategory(stats: Pick<ReviewStats, "byColor">, parent: ParentCategory, settings: Settings): string | undefined {
+  const keys = activeCategoryKeys(stats, parent, settings);
+  return keys.length === 1 ? keys[0] : undefined;
+}
+
+function unnamedDetail(category: string): string {
+  return `${category}（${NO_DETAIL_LABEL}）`;
+}
 export const NO_DETAIL_LABEL = "細分類なし";
 
 function detailNameOf(detailKey: string): string {
@@ -452,7 +426,7 @@ function detailNameOf(detailKey: string): string {
 }
 
 /** 色キーごと・細分類ごとの合計（期間全体） */
-function liveDetailKeys(stats: ReviewStats): string[] {
+function liveDetailKeys(stats: BreakdownStats): string[] {
   return Object.keys(stats.byDetail).filter((k) => stats.byDetail[k] > EPS);
 }
 
@@ -463,7 +437,7 @@ function paletteBy(list: Array<[string, number]>): Map<string, string> {
 }
 
 /** 大分類ごとに、カテゴリ（色キー）へ多い順に色を割り当てる */
-function categoryColors(stats: ReviewStats, settings: Settings): Map<string, string> {
+function categoryColors(stats: BreakdownStats, settings: Settings): Map<string, string> {
   const byParent = new Map<string, Array<[string, number]>>();
   for (const [key, m] of Object.entries(stats.byColor)) {
     if (m <= EPS) continue;
@@ -476,7 +450,7 @@ function categoryColors(stats: ReviewStats, settings: Settings): Map<string, str
 }
 
 /** カテゴリの中で、細分類の行へ多い順に色を割り当てる */
-function detailColors(stats: ReviewStats): Map<string, string> {
+function detailColors(stats: BreakdownStats): Map<string, string> {
   const byColor = new Map<string, Array<[string, number]>>();
   for (const k of liveDetailKeys(stats)) {
     const c = k.split(SEP)[0];
@@ -488,7 +462,7 @@ function detailColors(stats: ReviewStats): Map<string, string> {
 }
 
 /** 日ごとの値で、その行の時間が1分以上ある日を数える（カテゴリは色キー、細分類は細分類のキー） */
-function dayCounts(stats: ReviewStats): { byColor: Map<string, number>; byDetail: Map<string, number> } {
+function dayCounts(stats: BreakdownStats): { byColor: Map<string, number>; byDetail: Map<string, number> } {
   const byColor = new Map<string, number>();
   const byDetail = new Map<string, number>();
   for (const d of stats.perDay) {
@@ -498,7 +472,7 @@ function dayCounts(stats: ReviewStats): { byColor: Map<string, number>; byDetail
   return { byColor, byDetail };
 }
 
-export function buildBreakdown(stats: ReviewStats, settings: Settings): Breakdown {
+export function buildBreakdown(stats: BreakdownStats, settings: Settings): Breakdown {
   const total = stats.periodMinutes;
   const ratio = (m: number) => (total > 0 ? m / total : 0);
   const catColors = categoryColors(stats, settings);
@@ -523,12 +497,17 @@ export function buildBreakdown(stats: ReviewStats, settings: Settings): Breakdow
   for (const p of parents) {
     p.minutes = p.children.reduce((s, c) => s + c.minutes, 0);
     p.ratio = ratio(p.minutes);
+    const direct = singleActiveCategory(stats, p.name, settings);
     for (const c of p.children) {
       c.ratio = ratio(c.minutes);
       c.parentRatio = p.minutes > 0 ? c.minutes / p.minutes : 0;
-      if (!c.details.some((d) => d.named)) c.details = [];
+      if (c.key !== direct && !c.details.some((d) => d.named)) c.details = [];
       for (const d of c.details) d.parentRatio = c.minutes > 0 ? d.minutes / c.minutes : 0;
       c.details.sort((a, b) => b.minutes - a.minutes || a.key.localeCompare(b.key));
+    }
+    if (direct) {
+      const category = cats.get(direct)!;
+      p.directDetails = category.details.map((d) => d.named ? d : { ...d, name: unnamedDetail(category.name) });
     }
     p.children.sort((a, b) => b.minutes - a.minutes || a.key.localeCompare(b.key));
   }
@@ -537,6 +516,20 @@ export function buildBreakdown(stats: ReviewStats, settings: Settings): Breakdow
     parents: parents.filter((p) => p.minutes > EPS),
     unrecorded: { minutes: stats.unrecorded, ratio: ratio(stats.unrecorded) },
   };
+}
+
+export function nagaraActivityRows(activities: Breakdown): { key: string; name: string; minutes: number; depth: number; leaf: boolean }[] {
+  const rows = activities.parents.flatMap((parent) => [
+    { key: parent.name, name: parent.name, minutes: parent.minutes, depth: 0, leaf: false },
+    ...(parent.directDetails
+      ? parent.directDetails.map((d) => ({ ...d, depth: 1, leaf: true }))
+      : parent.children.flatMap((c) => [
+          { ...c, depth: 1, leaf: c.details.length === 0 },
+          ...c.details.map((d) => ({ ...d, depth: 2, leaf: true })),
+        ])),
+  ]);
+  if (activities.unrecorded.minutes > EPS) rows.push({ key: "unrecorded", name: "主行動なし", minutes: activities.unrecorded.minutes, depth: 0, leaf: true });
+  return rows;
 }
 
 /** 1日あたりの分（日数が0なら0） */
@@ -587,11 +580,14 @@ export function buildDiffRows(cur: ReviewStats, prev: ReviewStats, settings: Set
     const now = kids.reduce((s, x) => s + x.now, 0);
     const pv = kids.reduce((s, x) => s + x.prev, 0);
     rows.push({ name: parent, now, prev: pv, diff: now - pv, depth: 0 });
+    const direct = singleActiveCategory(cur, parent, settings);
     for (const x of kids) {
-      rows.push({ name: x.name, now: x.now, prev: x.prev, diff: x.now - x.prev, depth: 1, parent, key: x.key });
-      if (!x.details.some((d) => d.named)) continue;
+      if (x.key !== direct) rows.push({ name: x.name, now: x.now, prev: x.prev, diff: x.now - x.prev, depth: 1, parent, key: x.key });
+      if (x.key !== direct && !x.details.some((d) => d.named)) continue;
       for (const d of [...x.details].sort((a, b) => b.now - a.now || a.name.localeCompare(b.name))) {
-        rows.push({ name: d.name, now: d.now, prev: d.prev, diff: d.now - d.prev, depth: 2, parent, category: x.key });
+        const directDetail = x.key === direct;
+        rows.push({ name: directDetail && !d.named ? unnamedDetail(x.name) : d.name, now: d.now, prev: d.prev, diff: d.now - d.prev,
+          depth: directDetail ? 1 : 2, parent, category: x.key });
       }
     }
   }
@@ -601,7 +597,7 @@ export function buildDiffRows(cur: ReviewStats, prev: ReviewStats, settings: Set
 
 // ---------- 棒グラフ ----------
 
-export type BarTarget = { type: "parent"; name: ParentCategory } | { type: "color"; key: string } | { type: "people" };
+export type BarTarget = { type: "parent"; name: ParentCategory } | { type: "color"; key: string } | { type: "people" } | { type: "nagara" };
 
 /** 棒グラフの初めの対象：睡眠の役割の大分類 */
 export function defaultBarTarget(settings: Settings): BarTarget {
@@ -609,10 +605,11 @@ export function defaultBarTarget(settings: Settings): BarTarget {
 }
 
 export function barTargetId(t: BarTarget): string {
-  return t.type === "parent" ? `parent:${t.name}` : t.type === "color" ? `color:${t.key}` : "people";
+  return t.type === "parent" ? `parent:${t.name}` : t.type === "color" ? `color:${t.key}` : t.type;
 }
 
 export function parseBarTarget(id: string, settings: Settings): BarTarget {
+  if (id === "nagara") return { type: "nagara" };
   if (id === "people") return { type: "people" };
   if (id.startsWith("color:")) return { type: "color", key: id.slice(6) };
   const name = id.slice(7);
@@ -624,6 +621,7 @@ export function barSeries(stats: ReviewStats, target: BarTarget, settings: Setti
   return stats.perDay.map((d) => {
     let minutes = 0;
     if (target.type === "people") minutes = d.people;
+    else if (target.type === "nagara") minutes = Object.values(d.byNagara).reduce((sum, value) => sum + value, 0);
     else if (target.type === "color") minutes = d.byColor[target.key] ?? 0;
     else for (const [key, m] of Object.entries(d.byColor)) if (parentOf(key, settings) === target.name) minutes += m;
     return { date: d.date, minutes };
@@ -650,19 +648,26 @@ export function stackedBarSeries(stats: ReviewStats, target: BarTarget, settings
   const catColors = categoryColors(stats, settings);
   const detColors = detailColors(stats);
   const namedInColor = (key: string) => liveDetailKeys(stats).some((k) => k.split(SEP)[0] === key && detailNameOf(k) !== "");
+  const direct = target.type === "parent" ? singleActiveCategory(stats, target.name, settings) : undefined;
+  const colorKey = target.type === "color" ? target.key : direct;
+  const showDetails = colorKey !== undefined && (direct !== undefined || namedInColor(colorKey));
   const sort = (a: StackedSegment, b: StackedSegment) => b.minutes - a.minutes || a.label.localeCompare(b.label);
   return stats.perDay.map((d) => {
     if (target.type === "people") return { date: d.date, segments: [{ key: "people", label: "人がいる時間", minutes: d.people, color: "#EC407A" }] };
-    if (target.type === "color") {
-      if (!namedInColor(target.key)) {
-        return { date: d.date, segments: [{ key: target.key, label: categoryName(target.key, settings), minutes: d.byColor[target.key] ?? 0, color: catColors.get(target.key) ?? detailColor(target.key) }] };
+    if (target.type === "nagara") return { date: d.date, segments: Object.entries(d.byNagara)
+      .map(([label, minutes]) => ({ key: label, label, minutes, color: detailColor(`nagara:${label}`) })).sort(sort) };
+    if (colorKey !== undefined) {
+      const name = categoryName(colorKey, settings);
+      if (!showDetails) {
+        return { date: d.date, segments: [{ key: colorKey, label: name, minutes: d.byColor[colorKey] ?? 0, color: catColors.get(colorKey) ?? detailColor(colorKey) }] };
       }
       const segments = Object.entries(d.byDetail)
-        .filter(([k, m]) => m > EPS && k.split(SEP)[0] === target.key)
-        .map(([k, minutes]) => ({ key: k, label: detailNameOf(k) || NO_DETAIL_LABEL, minutes, color: detColors.get(k) ?? DETAIL_PALETTE[0] }))
+        .filter(([k, m]) => m > EPS && k.split(SEP)[0] === colorKey)
+        .map(([k, minutes]) => ({ key: k, label: detailNameOf(k) || (direct ? unnamedDetail(name) : NO_DETAIL_LABEL), minutes, color: detColors.get(k) ?? DETAIL_PALETTE[0] }))
         .sort(sort);
       return { date: d.date, segments };
     }
+    if (target.type !== "parent") return { date: d.date, segments: [] };
     const segments = Object.entries(d.byColor)
       .filter(([k, m]) => m > EPS && parentOf(k, settings) === target.name)
       .map(([k, minutes]) => ({ key: k, label: categoryName(k, settings), minutes, color: catColors.get(k) ?? DETAIL_PALETTE[0] }))

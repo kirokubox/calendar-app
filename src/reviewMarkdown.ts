@@ -2,10 +2,10 @@
 import { addDays, datePart, formatShortDate, minutesToTime } from "./dateUtils.js";
 import { clipRangeToDay } from "./layout.js";
 import {
-  buildBreakdown, buildDiffRows, cancelledInPeriod, categoryName, colorKeyOf, computeReview, equivalentPreviousCutoff, eventSubcategories, formatDuration, formatPercent, formatSigned, localFromIso, periodCutoff,
+  nagaraActivityRows, buildDiffRows, cancelledInPeriod, categoryName, colorKeyOf, computeReview, equivalentPreviousCutoff, eventSubcategories, formatDuration, formatPercent, formatSigned, localFromIso, periodCutoff,
   overlapsPeriod, parentOf, periodDays, periodLabel, planChangesInPeriod, shiftPeriod, unconfirmedInPeriod, upcomingInPeriod, type Period,
 } from "./reviewLogic.js";
-import { displayTitle, titleTokens } from "./eventLogic.js";
+import { displayTitle } from "./eventLogic.js";
 import { detourThreshold, formatClock, markerTimeLabel, markerTimeRows, markersInRange, markersWithGaps, pairSummaries, sleepStarts } from "./markerLogic.js";
 import { isOngoing, ongoingSessions, sessionInterval, sessionLabelsOverlapping } from "./nagaraLogic.js";
 import { planLabel } from "./planLogic.js";
@@ -75,7 +75,6 @@ export function buildReviewMarkdown(input: MarkdownInput): string {
   out.push("  - 記録のない経過時間は「未記録」。現在の期間は未来を除き、現在時刻までを分母にする");
   out.push("  - ながら・場所は主行動とは別の並行集計で、時間構成の合計には含めない");
   out.push("  - イベントのタイトルは、その時間にメインだった行動（「A→B」「A▶B」は行動の順番、「A/B」は並び）。流れの中の切り替え時刻は記録していないので、時間を均等割りして読まない");
-  out.push("  - ながらセッションは、そのラベル（YouTubeなど）が続いていた時間帯。ずっと「ながら」だったという意味ではない。セッション中に同じラベルがイベントのタイトルに出てくる区間は、そのラベルがメインだった（またはメインを含む流れだった）と読む");
   out.push("  - ながらの時間は、セッションとイベントに付けたながらを時間区間の和集合で数える（同じラベルが重なっても二重に数えない）");
   out.push("  - 明細の「ながら」列の（セッション：〜）は、そのイベントの時間に重なっていたセッション。イベントごとにながらを入れ直していなくても、ここから読める");
   out.push("  - 場所・移動は、イベントの場所欄（電車・徒歩などの移動手段を含む）と場所セッションから数える。場所が複数あるイベントは内訳が分からないので、別の列に分ける");
@@ -105,30 +104,17 @@ export function buildReviewMarkdown(input: MarkdownInput): string {
   out.push("");
 
   // 3. ながら・重なり
-  out.push("## 2. ながら・重なり", "");
-  out.push("### ながら（ラベル別の合計）", "");
-  out.push(...(cur.nagaraTotals.length > 0 ? table(["ラベル", "時間"], cur.nagaraTotals.map((n) => [n.label, formatDuration(n.minutes)])) : ["（なし）"]), "");
-  out.push("### 主行動カテゴリ × ながらラベル", "");
-  out.push(
-    ...(cur.cross.length > 0
-      ? table(
-          ["主行動カテゴリ", "ながらラベル", "時間"],
-          cur.cross.map((c) => [c.row === "none" ? "主行動なし" : categoryName(c.row, settings), c.label, formatDuration(c.minutes)]),
-        )
-      : ["（なし）"]),
-    "",
-  );
-  out.push("### ながら側から見る", "");
-  out.push("主行動として＝タイトルがラベルと完全一致する実績・不明の時間。主行動の流れに含む＝「A→B」「A▶B」「A/B」のタイトルの一部にラベルが出てくる実績・不明の時間（イベント全体の長さ。そのうちどれだけがそのラベルかは分からない）。ながらとして＝ながらの時間から、上の2つに重なる区間を除いた時間。", "");
-  out.push(
-    ...(cur.sideBySide.length > 0
-      ? table(
-          ["ラベル", "主行動として", "主行動の流れに含む（配分不明）", "ながらとして"],
-          cur.sideBySide.map((s) => [s.label, formatDuration(s.asMain), formatDuration(s.inFlow), formatDuration(s.asNagara)]),
-        )
-      : ["（なし）"]),
-    "",
-  );
+  out.push("## 2. ながら・場所", "");
+  out.push("### ながら", "");
+  out.push(...(cur.nagaraTotals.length > 0
+    ? table(["ラベル", "時間", "日数"], cur.nagaraTotals.map((n) => [n.label, formatDuration(n.minutes), String(n.days)]))
+    : ["（なし）"]), "");
+  for (const n of cur.nagaraTotals) {
+    out.push(`**${mdCell(n.label)}：何をしながら**`, "");
+    out.push(...table(["分類", "時間"], nagaraActivityRows(n.activities).map((r) => [
+      `${r.depth === 2 ? "　　└ " : r.depth === 1 ? "　└ " : ""}${r.name}`, formatDuration(r.minutes),
+    ])), "");
+  }
   out.push("### 場所の種類ごとの時間", "");
   out.push("場所の種類は入力のたびに選んだもの（種類のない名前は、設定で種類を付けたものだけその種類、それ以外は未分類）。その種類だけ＝種類が1つのイベントと場所セッション。複数の種類のうちの1つ＝種類の違う場所を複数持つイベントの長さ（足し合わせない）。", "");
   out.push(
@@ -220,9 +206,8 @@ export function buildReviewMarkdown(input: MarkdownInput): string {
       const labels = [...new Set(attached.filter((n) => n.type === "nagara").map((n) => n.label.trim()).filter((l) => l !== ""))];
       const places = [...new Set([...e.places, ...attached.filter((n) => n.type === "place").map((n) => n.label)].map((p) => p.trim()).filter((p) => p !== ""))];
       const key = colorKeyOf(e);
-      // 重なっていたセッション（イベントに付けたながら・タイトルそのものと同じラベルは繰り返さない）
-      const tokens = titleTokens(e.title);
-      const over = e.allDay ? [] : sessionLabelsOverlapping(nagara, e.start, e.end, nowLocal).filter((l) => !labels.includes(l) && !tokens.includes(l));
+      // 重なっていたセッション（イベントに付けたながらと同じラベルは繰り返さない）
+      const over = e.allDay ? [] : sessionLabelsOverlapping(nagara, e.start, e.end, nowLocal).filter((l) => !labels.includes(l));
       const nagaraCell = [labels.join("、"), over.length > 0 ? `（セッション：${over.join("、")}）` : ""].filter((x) => x !== "").join(" ");
       rows.push({
         sort,

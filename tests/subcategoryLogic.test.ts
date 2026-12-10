@@ -83,11 +83,11 @@ test("細分類の並びは設定・バックアップで読める（形の違�
   assert.equal(migrateSettings({}).subcategoryOrder, undefined);
 });
 
-test("前期間との差：カテゴリの棒の中に細分類の棒（v2.3.0）", () => {
+test("前期間との差：1カテゴリなら大分類の棒の中に細分類の棒", () => {
   const s = { ...defaultSettings(), colorLabels: { ...defaultSettings().colorLabels, "3": "生活の架空" } };
   const cur = computeReview([ev("a", "3", "食事", "2026-12-08T09:00", "2026-12-08T11:00"), ev("b", "3", null, "2026-12-08T12:00", "2026-12-08T12:30")], [], { start: "2026-12-08", end: "2026-12-15" } as never, true, undefined, s);
   const prev = computeReview([ev("c", "3", "食事", "2026-12-01T09:00", "2026-12-01T10:00"), ev("d", "3", "通勤", "2026-12-01T12:00", "2026-12-01T13:00")], [], { start: "2026-12-01", end: "2026-12-08" } as never, true, undefined, s);
   const bars = diffBars(buildDiffRows(cur, prev, s));
-  const cat = bars.flatMap((b) => b.children).find((c) => c.key === "3")!;
-  assert.deepEqual(cat.children.map((d) => [d.name, d.now, d.prev]), [["食事", 120, 60], ["通勤", 0, 60], ["細分類なし", 30, 0]]);
+  const parent = bars.find((b) => b.children.some((c) => c.name === "食事"))!;
+  assert.deepEqual(parent.children.map((d) => [d.name, d.now, d.prev]), [["食事", 120, 60], ["通勤", 0, 60], ["生活の架空（細分類なし）", 30, 0]]);
 });
