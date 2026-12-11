@@ -816,3 +816,15 @@ button.entry-row:active { background: var(--kb-surface-2); }
 .parents-list .parent-assignment { flex: 0 0 auto; max-width: 55%; min-height: 44px; }
 .parent-assignment span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .parent-assignment svg { flex: none; }
+
+/* 自分で作る一覧の確認（v2.6.0。真ん中のポップアップ） */
+.confirm-popup { gap: 10px; padding: 16px; }
+.confirm-popup .hint { margin: 0; white-space: pre-line; }
+.confirm-popup-actions { display: flex; gap: 8px; justify-content: flex-end; }
+.confirm-popup-actions .secondary-btn { flex: 1; }
+.confirm-popup.stacked .confirm-popup-actions { flex-direction: column; }
+.confirm-popup .danger-text { color: var(--kb-danger); }
+.sheet-bottom-space { height: 8px; }
+.pick-name-backdrop { z-index: 70; }
+/* 同時行動の付け方（全体・時刻）。名前の右に小さく出す */
+.chip-when { margin-left: 4px; font-size: var(--kb-fs-xs); color: var(--muted); font-weight: 400; }

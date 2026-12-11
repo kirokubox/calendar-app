@@ -21,7 +21,7 @@ interface Props {
   onDelete: (id: string) => Promise<void>;
 }
 
-const TYPE_LABEL: Record<NagaraType, string> = { nagara: "ながら", place: "場所" };
+const TYPE_LABEL: Record<NagaraType, string> = { nagara: "同時行動", place: "場所" };
 
 /** ながらセッション（eventIdなし・時間あり）の入力。終了を入れない「継続中」でも保存できる */
 export default function SessionForm({ session, range, labelSuggestions, now, defaultOngoing = false, onDirtyChange, onSave, onDelete }: Props) {

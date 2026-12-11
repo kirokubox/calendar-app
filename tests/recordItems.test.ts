@@ -20,7 +20,7 @@ test("初めての人は全部オフ、使っている人は使っている項�
   assert.equal(recordItemsSummary(none), "基本だけ");
   const used = deriveRecordItems([ev("e1", { people: ["架空の友人"] }), ev("e2", { subcategory: "食事" })], [nagara], [marker]);
   assert.deepEqual(used, { subcategory: true, people: true, places: false, nagara: true, markers: true });
-  assert.equal(recordItemsSummary(used), "細分類・人・ながら・マーカー");
+  assert.equal(recordItemsSummary(used), "細分類・人・同時行動・マーカー");
   // 空白だけの細分類は使っていないことにする
   assert.equal(deriveRecordItems([ev("e3", { subcategory: "  " })], [], []).subcategory, false);
 });

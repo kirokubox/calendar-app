@@ -80,7 +80,7 @@ export default function EventViewer({ event, plan, siblings, nagaraLabels, sessi
           {row("カテゴリ", `${categoryName(key, settings)}（${parentOf(key, settings)}）${!settings.planOnly && event.subcategory ? `／${event.subcategory}` : ""}`)}
           {event.people.length > 0 && row("人", event.people.join("・"))}
           {event.places.length > 0 && row("場所・移動", event.places.join(" → "))}
-          {!settings.planOnly && nagaraLabels.length > 0 && row("ながら", nagaraLabels.join("、"))}
+          {!settings.planOnly && nagaraLabels.length > 0 && row("同時行動", nagaraLabels.join("、"))}
           {!settings.planOnly && sessionLabels.length > 0 && row("重なっていたセッション", sessionLabels.join("、"))}
           {row("種別", KIND_LABEL[event.kind])}
         </div>

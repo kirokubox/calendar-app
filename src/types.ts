@@ -214,6 +214,8 @@ export interface Settings {
   googleColorMap?: Record<string, string>;
   /** 細分類の並び。カテゴリの色キー → 名前の並び（v2.3.0。無い・載っていない名前は、記録で使っている物を回数の多い順に後ろへ） */
   subcategoryOrder?: Record<string, string[]>;
+  /** 同時行動（旧：ながら）の名前の並び（v2.6.0。無い＝はじめの候補 動画・音楽・ラジオ。載っていない名前は、記録で使っている物を回数の多い順に後ろへ） */
+  nagaraOrder?: string[];
 }
 
 /** 記録する項目のオン・オフ。オフの項目は入力欄と振り返りの節を出さない（記録は消さない） */

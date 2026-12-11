@@ -73,20 +73,20 @@ export function buildReviewMarkdown(input: MarkdownInput): string {
   out.push("  - 期間の境目と日付の境目（0時）で切る。睡眠など日跨ぎは、それぞれの日に数える");
   out.push("  - 主行動が重なった時間は、同時にある件数で等分する（二重計上しない）");
   out.push("  - 記録のない経過時間は「未記録」。現在の期間は未来を除き、現在時刻までを分母にする");
-  out.push("  - ながら・場所は主行動とは別の並行集計で、時間構成の合計には含めない");
+  out.push("  - 同時行動・場所は主行動とは別の並行集計で、時間構成の合計には含めない");
   out.push("  - イベントのタイトルは、その時間にメインだった行動（「A→B」「A▶B」は行動の順番、「A/B」は並び）。流れの中の切り替え時刻は記録していないので、時間を均等割りして読まない");
-  out.push("  - ながらの時間は、セッションとイベントに付けたながらを時間区間の和集合で数える（同じラベルが重なっても二重に数えない）");
-  out.push("  - 明細の「ながら」列の（セッション：〜）は、そのイベントの時間に重なっていたセッション。イベントごとにながらを入れ直していなくても、ここから読める");
+  out.push("  - 同時行動の時間は、セッションとイベントに付けた同時行動を時間区間の和集合で数える（同じラベルが重なっても二重に数えない）");
+  out.push("  - 明細の「同時行動」列の（セッション：〜）は、そのイベントの時間に重なっていたセッション。イベントごとに同時行動を入れ直していなくても、ここから読める");
   out.push("  - 場所・移動は、イベントの場所欄（電車・徒歩などの移動手段を含む）と場所セッションから数える。場所が複数あるイベントは内訳が分からないので、別の列に分ける");
   out.push(`  - 場所欄の1件は「場所の種類＞詳しい名前」（例：飲食店＞サイゼリヤ）か種類だけ（例：家）。場所の種類は ${placeKindsOf(settings).join("・")} で、入力のたびに選ぶ（種類は本人が設定で決める）。種類のない名前は、本人が設定で種類を付けたものだけその種類として数え、名前から推測しない`);
   out.push("  - マーカーは時刻だけの記録（開場・出発など）。時間構成には足さない。マーカーが無いことは「しなかった」ではなく「時刻未記録」");
-  out.push("  - 日ごとの明細は実績・不明、ながら・場所セッション、マーカーだけ。予定は「3. 予定」と「4. キャンセルと予定の変更」に分けて載せる（予定を実績として読まない）");
+  out.push("  - 日ごとの明細は実績・不明、同時行動・場所セッション、マーカーだけ。予定は「3. 予定」と「4. キャンセルと予定の変更」に分けて載せる（予定を実績として読まない）");
   out.push("  - 明細の「予定」列は、その実績が対応する予定（予定通り・実績を入力で記録したもの）");
   out.push("  - 数値は事実の記録であり、良し悪しの評価は含まない。集中度・理解度・楽しさは時間からは分からない");
   const running = ongoingSessions(nagara);
   if (running.length > 0 || input.activeSleep) {
     out.push("- 書き出し時点で継続中（終了が未記録。書き出し時刻までとして数えている）：");
-    for (const n of running) out.push(`  - ${n.type === "place" ? "場所" : "ながら"}セッション「${n.label}」：${(n.start as string).replace("T", " ")}〜`);
+    for (const n of running) out.push(`  - ${n.type === "place" ? "場所" : "同時行動"}セッション「${n.label}」：${(n.start as string).replace("T", " ")}〜`);
     if (input.activeSleep) out.push(`  - ${input.activeSleep.nap ? "仮眠" : "睡眠"}：${input.activeSleep.start.replace("T", " ")}〜（起床が未記録のため、時間構成にはまだ入っていない）`);
   }
   out.push("");
@@ -104,13 +104,13 @@ export function buildReviewMarkdown(input: MarkdownInput): string {
   out.push("");
 
   // 3. ながら・重なり
-  out.push("## 2. ながら・場所", "");
-  out.push("### ながら", "");
+  out.push("## 2. 同時行動・場所", "");
+  out.push("### 同時行動", "");
   out.push(...(cur.nagaraTotals.length > 0
     ? table(["ラベル", "時間", "日数"], cur.nagaraTotals.map((n) => [n.label, formatDuration(n.minutes), String(n.days)]))
     : ["（なし）"]), "");
   for (const n of cur.nagaraTotals) {
-    out.push(`**${mdCell(n.label)}：何をしながら**`, "");
+    out.push(`**${mdCell(n.label)}：そのときの行動**`, "");
     out.push(...table(["分類", "時間"], nagaraActivityRows(n.activities).map((r) => [
       `${r.depth === 2 ? "　　└ " : r.depth === 1 ? "　└ " : ""}${r.name}`, formatDuration(r.minutes),
     ])), "");
@@ -185,7 +185,7 @@ export function buildReviewMarkdown(input: MarkdownInput): string {
     }
   }
   const periodMarkers = markersInRange(markers, period.start, period.end);
-  const header = ["時刻", "種別", "カテゴリ", "細分類", "人", "タイトル", "ながら", "場所・移動", "メモ", "予定"];
+  const header = ["時刻", "種別", "カテゴリ", "細分類", "人", "タイトル", "同時行動", "場所・移動", "メモ", "予定"];
   for (const day of periodDays(period)) {
     out.push(`### ${day} ${formatShortDate(day).replace(/^\d+\/\d+/, "")}`, "");
     const rows: Array<{ sort: number; cells: string[] }> = [];
@@ -220,7 +220,7 @@ export function buildReviewMarkdown(input: MarkdownInput): string {
     for (const s of sessions) {
       const r = clipRangeToDay(s.start, s.end, day);
       if (!r) continue;
-      const kind = `${s.n.type === "place" ? "場所" : "ながら"}セッション${isOngoing(s.n) ? "（継続中）" : ""}`;
+      const kind = `${s.n.type === "place" ? "場所" : "同時行動"}セッション${isOngoing(s.n) ? "（継続中）" : ""}`;
       rows.push({ sort: r.startMin, cells: [rangeCell(r), kind, "", "", "", s.n.label, "", "", "", ""] });
     }
     for (const m of periodMarkers) {

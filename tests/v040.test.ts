@@ -291,12 +291,12 @@ test("Markdown：継続中のセッション・重なっていたセッション
     settings: defaultSettings(), period: WEEK, nowLocal: "2026-10-08T22:30",
   });
   assert.ok(md.includes("書き出し時点で継続中"));
-  assert.ok(md.includes("ながらセッション「YouTube」：2026-10-08 20:00〜"));
+  assert.ok(md.includes("同時行動セッション「YouTube」：2026-10-08 20:00〜"));
   assert.ok(md.includes("睡眠：2026-10-08 22:10〜"));
   assert.ok(md.includes("| YouTube | 2時間30分 |"), "継続中は書き出し時刻まで");
-  assert.ok(md.includes("**YouTube：何をしながら**"));
+  assert.ok(md.includes("**YouTube：そのときの行動**"));
   assert.ok(!md.includes("ながら側から見る"));
-  assert.ok(md.includes("| 20:00–22:30 | ながらセッション（継続中） |"));
+  assert.ok(md.includes("| 20:00–22:30 | 同時行動セッション（継続中） |"));
   assert.ok(md.includes("| 日記・振り返り | （セッション：YouTube） | 家 |"), "重なっていたセッションを明細に出す");
   assert.ok(md.includes("| YouTube | （セッション：YouTube） | 家 |"), "題名と同じラベルも区間で数える");
   assert.ok(md.includes("| 家 | 2時間 | 0分 |"));

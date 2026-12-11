@@ -6,7 +6,7 @@ import type { CalendarEvent, Marker, Nagara, Settings } from "./types.js";
 export type SearchField = "all" | "title" | "people" | "places" | "nagara" | "category" | "memo";
 
 export const SEARCH_FIELD_LABEL: Record<SearchField, string> = {
-  all: "すべて", title: "タイトル", people: "人", places: "場所・移動", nagara: "ながら", category: "カテゴリ", memo: "メモ",
+  all: "すべて", title: "タイトル", people: "人", places: "場所・移動", nagara: "同時行動", category: "カテゴリ", memo: "メモ",
 };
 
 export type SearchKindFilter = "all" | "actual" | "plan";

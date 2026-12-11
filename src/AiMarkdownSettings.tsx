@@ -49,7 +49,7 @@ export default function AiMarkdownSettings({ settings, events, nagara, revisions
   return (
     <section>
       <h2>AI用の書き出し</h2>
-      <p className="hint">期間の時間構成・ながら・場所・未確定の予定・日ごとの明細・マーカーをまとめたテキストを書き出します。AIへの相談に貼れます。</p>
+      <p className="hint">期間の時間構成・同時行動・場所・未確定の予定・日ごとの明細・マーカーをまとめたテキストを書き出します。AIへの相談に貼れます。</p>
       <div className="inline-actions">
         <div className="segmented" role="group" aria-label="期間の単位">
           {(["week", "month"] as PeriodKind[]).map((k) => (

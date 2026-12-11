@@ -1,6 +1,7 @@
+import { nagaraLabelNames, type NagaraLabelChange } from "./nagaraLabelLogic";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { isOffDay } from "./workdayLogic";
-import { COLOR_KEYS, FIXED_NAGARA, HOUR_HEIGHT, LANE_WIDTH, WEEK_HOUR_HEIGHT, defaultSettings } from "./constants";
+import { COLOR_KEYS, HOUR_HEIGHT, LANE_WIDTH, WEEK_HOUR_HEIGHT, defaultSettings } from "./constants";
 import {
   addDays, addMinutes, addMonths, dateKeyOf, diffMinutes, formatDayLabel, formatMonthLabel, formatShortDate, formatWeekRangeLabel,
   joinLocal, startOfMonth, startOfWeek, timePart, toLocal, weekDayKeys, weekendClass,
@@ -21,7 +22,7 @@ import {
 } from "./recurrence";
 import { holidayName } from "./holidays";
 import {
-  buildNagaraSave, isSession, layoutSessions, nagaraIdsOfEvent, nagaraLabelMap, nagaraLabelSuggestions, ongoingSessions, sessionLabelsOverlapping,
+  buildNagaraSave, layoutSessions, nagaraIdsOfEvent, nagaraLabelMap, ongoingSessions, sessionLabelsOverlapping,
   sessionSegmentsForDay, type NagaraDraft,
 } from "./nagaraLogic";
 import {
@@ -263,9 +264,9 @@ export default function App() {
   );
   const sessionLabels = useMemo(() => {
     const busy = new Set(running.map((n) => n.label));
-    const recent = nagaraLabelSuggestions(nagara.filter(isSession), "nagara", 4);
-    return [...new Set([...FIXED_NAGARA, ...recent])].filter((l) => !busy.has(l));
-  }, [nagara, running]);
+    // 設定「同時行動」の一覧の順（v2.6.0）
+    return nagaraLabelNames(settings, nagara, recurrences).filter((l) => !busy.has(l));
+  }, [settings, nagara, recurrences, running]);
 
   const openNew = useCallback((range: Range, tab: ModalTab = "event", ongoing = false, keepEnd = false) => setModal({ mode: "new", range, tab, ongoing, keepEnd }), []);
 
@@ -572,6 +573,15 @@ export default function App() {
   };
 
   // 細分類の名前を変える・まとめる・消す（v2.3.0）：これまでの記録の細分類も一緒に書き換える
+  // 同時行動の名前を変える・まとめる・消す（v2.6.0）：これまでの記録も一緒に書き換える
+  const handleChangeNagaraLabel = async (c: NagaraLabelChange) => {
+    await saveRecordsAndSettings({ events: [], nagara: c.nagara, recurrences: c.rules, deleteNagaraIds: c.deleteNagaraIds }, c.settings);
+    setSettings(c.settings);
+    const gone = new Set(c.deleteNagaraIds);
+    if (c.nagara.length > 0 || gone.size > 0) setNagara((prev) => mergeById(prev.filter((n) => !gone.has(n.id)), c.nagara));
+    if (c.rules.length > 0) setRecurrences((prev) => mergeById(prev, c.rules));
+  };
+
   const handleChangeSubcategory = async (c: SubcategoryChange) => {
     await saveRecordsAndSettings({ events: c.events, nagara: [], recurrences: c.rules }, c.settings);
     setSettings(c.settings);
@@ -785,6 +795,7 @@ export default function App() {
           onRenameMarker={handleRenameMarker}
           onRenamePlaceKind={handleRenamePlaceKind}
           onChangeSubcategory={handleChangeSubcategory}
+          onChangeNagaraLabel={handleChangeNagaraLabel}
           onAddRule={() => { setRuleMessage(""); setModal({ mode: "rule", rule: newRuleDefaults(newId(), dateKeyOf(new Date())) }); }}
           onEditRule={(rule) => { setRuleMessage(""); setModal({ mode: "rule", rule }); }}
           onToggleRule={handleToggleRule}
@@ -929,7 +940,7 @@ export default function App() {
               className="lane"
               ref={laneRef}
               onClick={onLaneClick}
-              aria-label="ながらセッションのレーン"
+              aria-label="同時行動セッションのレーン"
               style={{ width: LANE_WIDTH, backgroundSize: `100% ${HOUR_HEIGHT}px` }}
             >
               {sessionSegs.map((s) => {
@@ -942,7 +953,7 @@ export default function App() {
                     type="button"
                     className={`session ${n.type} ${n.end === null ? "ongoing" : ""}`}
                     style={{ top, height, left: `${(s.col / s.cols) * 100}%`, width: `calc(${100 / s.cols}% - 1px)` }}
-                    title={`${n.type === "place" ? "場所" : "ながら"}：${n.label}`}
+                    title={`${n.type === "place" ? "場所" : "同時行動"}：${n.label}`}
                     onClick={(ev) => { ev.stopPropagation(); setModal({ mode: "session", session: n }); }}
                   >
                     <span>{n.label}</span>
@@ -977,7 +988,7 @@ export default function App() {
       )}
       </div>
 
-      {!settings.planOnly && !LEGACY_MODE && <button type="button" className="fab fab-quick" aria-label="いまの時刻で記録（マーカー・ながら・睡眠）" aria-expanded={quickOpen} onClick={() => setQuickOpen((v) => !v)}><Icon name="diamond" size={18} /></button>}
+      {!settings.planOnly && !LEGACY_MODE && <button type="button" className="fab fab-quick" aria-label="いまの時刻で記録（マーカー・同時行動・睡眠）" aria-expanded={quickOpen} onClick={() => setQuickOpen((v) => !v)}><Icon name="diamond" size={18} /></button>}
       {!LEGACY_MODE && <button type="button" className="fab" aria-label="予定・実績を追加" onClick={onPlus}><Icon name="plus" size={28} /></button>}
 
       {quickOpen && !settings.planOnly && !LEGACY_MODE && (

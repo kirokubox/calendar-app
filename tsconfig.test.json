@@ -81,6 +81,8 @@
     "tests/recordItems.test.ts",
     "tests/diffBars.test.ts",
     "src/subcategoryLogic.ts",
-    "tests/subcategoryLogic.test.ts"
+    "tests/subcategoryLogic.test.ts",
+    "src/nagaraLabelLogic.ts",
+    "tests/nagaraLabelLogic.test.ts"
   ]
 }

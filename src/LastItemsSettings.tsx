@@ -56,7 +56,7 @@ export default function LastItemsSettings({ settings, onSaveSettings }: Props) {
       <h2>前回からの日数</h2>
       <p className="hint">
         検索画面で、言葉を入れる前に「前回から何日か」を久しぶりな順に並べる項目です（例：サウナ、散歩、美容院、シーツ替え）。
-        名前で予定以外の記録（イベント・ながら・場所・マーカー）を探します。目安の日数を入れると、超えたときに色で知らせます。
+        名前で予定以外の記録（イベント・同時行動・場所・マーカー）を探します。目安の日数を入れると、超えたときに色で知らせます。
       </p>
       {drafts.length === 0 && <p className="hint">項目はまだありません。</p>}
       <ul className="last-edit-list">

@@ -214,7 +214,7 @@ export default function ReviewView({ events, nagara, markers, activeSleep = null
           {nagaraDay && <StackedDetailPanel day={nagaraDay} monthly={kind === "year"} />}
         </section>
         <section>
-          <h2>何をしながら</h2>
+          <h2>そのときの行動</h2>
           <table className="data-table">
             <thead><tr><th>分類</th><th>時間</th></tr></thead>
             <tbody>{nagaraActivityRows(selectedNagara.activities).map((row) => (
@@ -413,7 +413,7 @@ export default function ReviewView({ events, nagara, markers, activeSleep = null
                 <button key={p} type="button" className={selectedParent === p ? "on" : ""} aria-pressed={selectedParent === p} onClick={() => setTarget({ type: "parent", name: p })}>{p}</button>
               ))}
               <button type="button" className={target.type === "people" ? "on" : ""} aria-pressed={target.type === "people"} onClick={() => setTarget({ type: "people" })}>人</button>
-              {showNagaraTarget && <button type="button" className={target.type === "nagara" ? "on" : ""} aria-pressed={target.type === "nagara"} onClick={() => setTarget({ type: "nagara" })}>ながら</button>}
+              {showNagaraTarget && <button type="button" className={target.type === "nagara" ? "on" : ""} aria-pressed={target.type === "nagara"} onClick={() => setTarget({ type: "nagara" })}>同時行動</button>}
             </div>
             {selectedParent && parentColors.length > 1 && (
               <div className="filter-chips sub" role="group" aria-label={`${selectedParent}の中のカテゴリ`}>
@@ -431,12 +431,12 @@ export default function ReviewView({ events, nagara, markers, activeSleep = null
               <span key={s.key}><i style={{ background: s.color }} />{s.label}</span>
             ))}
           </div>
-          <p className="hint">{target.type === "nagara" ? "ながらの時間（主の記録とは別に数えます）" : "主行動のみ。日をまたぐ予定は0時で分けて数えます。"} {kind === "year" ? "月" : "日"}を押すと、その{kind === "year" ? "月" : "日"}の内訳が出ます。</p>
+          <p className="hint">{target.type === "nagara" ? "同時行動の時間（主の記録とは別に数えます）" : "主行動のみ。日をまたぐ予定は0時で分けて数えます。"} {kind === "year" ? "月" : "日"}を押すと、その{kind === "year" ? "月" : "日"}の内訳が出ます。</p>
         </section>}
 
         {visible("nagara") && <section style={{ order: sectionOrder.indexOf("nagara") + 1 }}>
-          <h2>ながら</h2>
-          {stats.nagaraTotals.length === 0 ? <p className="hint">この期間のながらはありません。</p> : (
+          <h2>同時行動</h2>
+          {stats.nagaraTotals.length === 0 ? <p className="hint">この期間の同時行動はありません。</p> : (
             <ul className="share-list">{stats.nagaraTotals.map((n) => {
               const top = nagaraActivityRows(n.activities).filter((row) => row.depth > 0 && row.leaf)
                 .sort((a, b) => b.minutes - a.minutes).slice(0, 2);

@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { moveItem } from "./eventLogic";
 import { Icon } from "./Icon";
+import { NameManageSheet } from "./NameListParts";
 import { assignPlaceKind, deletePlaceKind, placeKindNameError, placeKindsOf, placeKindUsage, placeReviewHiddenOf, unassignedPlaces } from "./placeLogic";
 import { TEXT_MAX } from "./textLimits";
 import type { CalendarEvent, Nagara, RecurrenceRule, Settings } from "./types";
@@ -56,7 +57,7 @@ export default function PlaceKindSettings({ settings, events, nagara, recurrence
           <li key={k} className="marker-row">
             <button type="button" className="marker-row-main" onClick={() => setOpenKind(k)}>
               <span className="marker-row-name">{k}</span>
-              <span className="marker-row-meta">{[usage.get(k) ? `${usage.get(k)}回` : "まだ使っていない", hidden.includes(k) ? "振り返りで外す" : ""].filter((s) => s !== "").join("・")}</span>
+              <span className="marker-row-meta">{[usage.get(k) ? `${usage.get(k)}件` : "まだ使っていない", hidden.includes(k) ? "振り返りで外す" : ""].filter((s) => s !== "").join("・")}</span>
             </button>
             <button type="button" className="chip-mini" aria-label={`${k}を上へ`} disabled={i === 0} onClick={() => void save({ ...settings, placeKinds: moveItem(kinds, i, -1) })}><Icon name="chevron-up" size={16} /></button>
             <button type="button" className="chip-mini" aria-label={`${k}を下へ`} disabled={i === kinds.length - 1} onClick={() => void save({ ...settings, placeKinds: moveItem(kinds, i, 1) })}><Icon name="chevron-down" size={16} /></button>
@@ -68,7 +69,7 @@ export default function PlaceKindSettings({ settings, events, nagara, recurrence
         <button type="submit" className="secondary-btn small" disabled={newKind.trim() === "" || addError !== null}>追加</button>
       </form>
       {addError && <p className="hint" role="alert">{addError}</p>}
-      <p className="settings-foot">種類を押すと、名前を変える・振り返りで外す・消す、を選べます。入力のときは、この順に並びます。</p>
+      <p className="settings-foot">押すと、名前を変える・まとめる・振り返りで外す・消す、を選べます。名前を変えると、これまでの記録も変わります。入力のときは、この順に並びます。</p>
 
       <h2>種類の無い場所</h2>
       {unassigned.length === 0
@@ -101,16 +102,28 @@ export default function PlaceKindSettings({ settings, events, nagara, recurrence
       </>}
       {message && <p className="notice error" role="alert">{message}</p>}
 
-      {openKind !== null && <KindSheet
-        kind={openKind}
-        kinds={kinds}
+      {openKind !== null && <NameManageSheet
+        key={openKind}
+        name={openKind}
+        what="種類"
+        meta={usage.get(openKind) ? `${usage.get(openKind)}件の記録` : "まだ使っていない"}
+        names={kinds}
         count={usage.get(openKind) ?? 0}
-        hidden={hidden.includes(openKind)}
+        removeNote="この種類で入れた場所は、種類の無い場所になります。記録の文字は消えません。"
+        inputId="place-kind-rename"
+        invalid={(next) => placeKindNameError(next, [], openKind)}
         onClose={() => setOpenKind(null)}
-        onToggleHidden={(on) => void save({ ...settings, placeReviewHidden: on ? [...hidden, openKind] : hidden.filter((k) => k !== openKind) })}
         onRename={async (to) => { await onRenameKind(openKind, to); setOpenKind(null); }}
-        onDelete={async () => { await onSaveSettings(deletePlaceKind(settings, openKind)); setOpenKind(null); }}
-      />}
+        onDelete={async (moveTo) => { if (moveTo === null) await onSaveSettings(deletePlaceKind(settings, openKind)); else await onRenameKind(openKind, moveTo); setOpenKind(null); }}
+      >
+        <div className="settings-menu">
+          <label className="setting-row switch-row">
+            <span className="setting-row-name">振り返りの「除く」で外す</span>
+            <input type="checkbox" role="switch" className="switch" checked={hidden.includes(openKind)} onChange={(e) => void save({ ...settings, placeReviewHidden: e.target.checked ? [...hidden, openKind] : hidden.filter((k) => k !== openKind) })} />
+          </label>
+        </div>
+        <p className="settings-foot">いつも長くいる場所（家・職場など）を外すと、振り返りの人・場所で、出かけた先が見やすくなります。</p>
+      </NameManageSheet>}
       {openName !== null && <AssignSheet
         name={openName}
         kinds={kinds}
@@ -119,75 +132,6 @@ export default function PlaceKindSettings({ settings, events, nagara, recurrence
         onPick={async (kind) => { await save(assignPlaceKind(settings, openName, kind)); setOpenName(null); }}
       />}
     </section>
-  );
-}
-
-function KindSheet({ kind, kinds, count, hidden, onClose, onToggleHidden, onRename, onDelete }: {
-  kind: string;
-  kinds: string[];
-  count: number;
-  hidden: boolean;
-  onClose: () => void;
-  onToggleHidden: (on: boolean) => void;
-  onRename: (to: string) => Promise<void>;
-  onDelete: () => Promise<void>;
-}) {
-  const [name, setName] = useState(kind);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  const [askDelete, setAskDelete] = useState(false);
-  const backdrop = useBackdropClose(onClose);
-  const next = name.trim();
-  const nameError = next === kind ? null : placeKindNameError(next, kinds, kind);
-
-  const run = async (action: () => Promise<void>) => {
-    setBusy(true);
-    setError("");
-    try {
-      await action();
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "保存できませんでした");
-      setBusy(false);
-    }
-  };
-
-  return (
-    <div className="modal-backdrop" {...backdrop}>
-      <div className="sheet" role="dialog" aria-modal="true" aria-label={`場所の種類：${kind}`}>
-        <div className="sheet-head">
-          <h2>{kind}</h2>
-          <div className="sheet-head-actions"><button type="button" className="text-btn" onClick={onClose}>閉じる</button></div>
-        </div>
-        <label className="field-label" htmlFor="place-kind-rename">名前</label>
-        <input id="place-kind-rename" className="title-input" type="text" maxLength={TEXT_MAX.short} value={name} disabled={askDelete} onChange={(e) => setName(e.target.value)} />
-        {nameError && next !== "" && <p className="hint" role="alert">{nameError}</p>}
-        {next !== kind && !nameError && count > 0 && <p className="hint">これまでの記録の「{kind}」{count}回も「{next}」に変わります。</p>}
-        <div className="inline-actions">
-          <button type="button" className="secondary-btn" disabled={busy || askDelete || next === kind || nameError !== null} onClick={() => void run(() => onRename(next))}>名前を変える</button>
-        </div>
-        <div className="settings-menu">
-          <label className="setting-row switch-row">
-            <span className="setting-row-name">振り返りの「除く」で外す</span>
-            <input type="checkbox" role="switch" className="switch" checked={hidden} onChange={(e) => onToggleHidden(e.target.checked)} />
-          </label>
-        </div>
-        <p className="settings-foot">いつも長くいる場所（家・職場など）を外すと、振り返りの人・場所で、出かけた先が見やすくなります。</p>
-        {askDelete ? (
-          <div className="rename-ask" role="group" aria-label="種類を消す">
-            <p className="hint">「{kind}」を消しますか？記録は消えません。この種類で入れた場所は、種類の無い場所になります。</p>
-            <div className="inline-actions">
-              <button type="button" className="danger-btn" disabled={busy} onClick={() => void run(onDelete)}>消す</button>
-              <button type="button" className="secondary-btn" disabled={busy} onClick={() => setAskDelete(false)}>やめる</button>
-            </div>
-          </div>
-        ) : (
-          <div className="inline-actions">
-            <button type="button" className="secondary-btn danger-text" disabled={busy} onClick={() => setAskDelete(true)}>この種類を消す</button>
-          </div>
-        )}
-        {error && <p className="notice error" role="alert">{error}</p>}
-      </div>
-    </div>
   );
 }
 

@@ -7,6 +7,7 @@ import { formatDuration } from "./reviewLogic";
 import { newId } from "./storage";
 import { TEXT_MAX } from "./textLimits";
 import type { ActiveSleep, CalendarEvent, Marker, MarkerPair, Settings } from "./types";
+import { ConfirmPopup } from "./NameListParts";
 import { useBackdropClose } from "./useBackdropClose";
 
 interface Props {
@@ -166,25 +167,26 @@ function NameSheet({ row, names, settings, onClose, onSave, onRename }: {
     void onSave({ ...settings, [key]: on ? [...list.filter((l) => l !== row.label), row.label] : list.filter((l) => l !== row.label) });
   };
 
-  const [askPast, setAskPast] = useState(false);
+  // 名前を変えると、これまでの記録も書き換える（v2.6.0。前は「これからだけ」も選べた。ほかの一覧とそろえた）
+  const [askMerge, setAskMerge] = useState(false);
   const canRename = !busy && nextLabel !== "" && nextLabel !== row.label;
 
-  const rename = async (includePast: boolean) => {
+  const rename = async () => {
     if (nextLabel === "" || nextLabel === row.label) return;
     setBusy(true);
     setError("");
     try {
-      await onRename(row.label, nextLabel, includePast);
+      await onRename(row.label, nextLabel, true);
       onClose();
     } catch (e) {
       setError(e instanceof Error ? e.message : "保存できませんでした");
       setBusy(false);
+      setAskMerge(false);
     }
   };
-  /** 過去の記録があれば、過去も変えるかをこのシートの中で聞く（OK/キャンセルの確認窓は「やめる」と区別しにくいため） */
   const startRename = () => {
-    if (row.total > 0) setAskPast(true);
-    else void rename(false);
+    if (merging) setAskMerge(true);
+    else void rename();
   };
 
   return (
@@ -195,22 +197,12 @@ function NameSheet({ row, names, settings, onClose, onSave, onRename }: {
           <div className="sheet-head-actions"><button type="button" className="text-btn" onClick={onClose}>閉じる</button></div>
         </div>
         <label className="field-label" htmlFor="marker-rename">名前</label>
-        <input id="marker-rename" className="title-input" type="text" maxLength={TEXT_MAX.short} value={label} disabled={askPast} onChange={(e) => setLabel(e.target.value)} />
-        {merging && <p className="hint">「{nextLabel}」はもうある名前です。変えると1つにまとまります。</p>}
-        {askPast ? (
-          <div className="rename-ask" role="group" aria-label="過去の記録の名前">
-            <p className="hint">今までに打った「{row.label}」{row.total}件の名前も「{nextLabel}」に変えますか？</p>
-            <div className="inline-actions">
-              <button type="button" className="primary-btn" disabled={busy} onClick={() => void rename(true)}>過去の{row.total}件も変える</button>
-              <button type="button" className="secondary-btn" disabled={busy} onClick={() => void rename(false)}>これからだけ</button>
-              <button type="button" className="text-btn" disabled={busy} onClick={() => setAskPast(false)}>やめる</button>
-            </div>
-          </div>
-        ) : (
-          <div className="inline-actions">
-            <button type="button" className="secondary-btn" disabled={!canRename} onClick={startRename}>{merging ? "まとめる" : "名前を変える"}</button>
-          </div>
-        )}
+        <input id="marker-rename" className="title-input" type="text" maxLength={TEXT_MAX.short} value={label} onChange={(e) => setLabel(e.target.value)} />
+        {merging && <p className="hint">「{nextLabel}」はもうあります。押すと、まとめるかを聞きます。</p>}
+        {!merging && nextLabel !== "" && nextLabel !== row.label && row.total > 0 && <p className="hint">{row.total}件の記録も「{nextLabel}」に変わります。</p>}
+        <div className="inline-actions">
+          <button type="button" className="secondary-btn" disabled={!canRename} onClick={startRename}>名前を変える</button>
+        </div>
         <div className="settings-menu">
           <SwitchLine label="候補のはじめに出す" checked={pinned} onChange={(on) => toggle("markerLabels", on)} />
           <SwitchLine label="候補に出す" checked={!hidden} onChange={(on) => toggle("markerHidden", !on)} />
@@ -219,6 +211,12 @@ function NameSheet({ row, names, settings, onClose, onSave, onRename }: {
         <p className="settings-foot">候補に出さなくても、記録は消えません。自由入力で打てば記録できます。</p>
         {error && <p className="notice error" role="alert">{error}</p>}
       </div>
+      {askMerge && <ConfirmPopup
+        busy={busy}
+        title={`「${nextLabel}」はもうあります。まとめますか`}
+        message={`${row.total > 0 ? `「${row.label}」の${row.total}件の記録を「${nextLabel}」に書き換えて、` : ""}「${row.label}」を一覧から消します。元に戻せません。`}
+        actions={[{ label: "キャンセル", onClick: () => setAskMerge(false) }, { label: "まとめる", onClick: () => void rename() }]}
+      />}
     </div>
   );
 }

@@ -158,9 +158,10 @@ export interface PlaceKindRename {
  * （書き換えないと、古い記録が種類の無い場所になるため）。返すのは変わったものだけ。
  */
 export function renamePlaceKind(settings: Settings, events: CalendarEvent[], nagara: Nagara[], rules: RecurrenceRule[], from: string, to: string, stamp: string): PlaceKindRename {
-  const kinds = placeKindsOf(settings).map((k) => (k === from ? to : k));
+  // もうある種類にすると、その種類へまとめる（v2.6.0）
+  const kinds = [...new Set(placeKindsOf(settings).map((k) => (k === from ? to : k)))];
   const map = Object.fromEntries(Object.entries(settings.placeKindMap ?? {}).map(([name, kind]) => [name, kind === from ? to : kind]));
-  const hidden = placeReviewHiddenOf(settings).map((k) => (k === from ? to : k));
+  const hidden = [...new Set(placeReviewHiddenOf(settings).map((k) => (k === from ? to : k)))];
   const changedEvents: CalendarEvent[] = [];
   for (const e of events) {
     const places = e.places.map((p) => renameKindIn(p, from, to));

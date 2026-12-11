@@ -7,7 +7,7 @@ export const RECORD_ITEMS: { key: RecordItemKey; label: string; hint: string }[]
   { key: "subcategory", label: "細分類", hint: "カテゴリの中をもう1段分ける（例：食事・家事）" },
   { key: "people", label: "人", hint: "誰と過ごしたか" },
   { key: "places", label: "場所", hint: "どこにいたか" },
-  { key: "nagara", label: "ながら", hint: "記録と重ねてしていたこと（動画・音楽など）" },
+  { key: "nagara", label: "同時行動", hint: "記録と同時にしていたこと（動画・音楽など）" },
   { key: "markers", label: "マーカー", hint: "時間の幅のない、時刻だけの記録（開場・外出など）" },
 ];
 

@@ -1,6 +1,6 @@
 import { BACKUP_APP_NAME, COLOR_IDS } from "./constants.js";
 import { isLocalDateTime } from "./dateUtils.js";
-import { isMarkerPairList, isStringArray, migrateEvent, migrateSettings, parentSettingsOf, placeSettingsOf, subcategorySettingsOf, workSettingsOf } from "./migrate.js";
+import { isMarkerPairList, isStringArray, migrateEvent, migrateSettings, nagaraOrderSettingsOf, parentSettingsOf, placeSettingsOf, subcategorySettingsOf, workSettingsOf } from "./migrate.js";
 import { normalizeRule } from "./recurrence.js";
 import type { BackupFile, CalendarEvent, Marker, Nagara, PlanRevision, RecurrenceRule, Settings } from "./types.js";
 
@@ -257,6 +257,7 @@ export function validateBackup(value: unknown): ValidationResult {
         ...placeSettingsOf(value.settings),
         ...parentSettingsOf(value.settings),
         ...subcategorySettingsOf(value.settings),
+        ...nagaraOrderSettingsOf(value.settings),
       },
     },
   };
@@ -318,5 +319,6 @@ export function settingsForRestore(backup: BackupFile, sourceVersion: 1 | 2, cur
     parentCategories: current.parentCategories,
     googleColorMap: current.googleColorMap,
     subcategoryOrder: current.subcategoryOrder,
+    nagaraOrder: current.nagaraOrder,
   };
 }

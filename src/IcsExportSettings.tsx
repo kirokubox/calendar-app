@@ -29,7 +29,7 @@ export default function IcsExportSettings({ events }: { events: CalendarEvent[] 
       <h2>ほかのカレンダー用の書き出し</h2>
       <p className="hint">
         Googleカレンダーやスマホのカレンダーに読み込める形（.ics）で書き出します。予定と実績の両方が入ります（中止した予定は入れません）。
-        ながら・マーカーは入りません。予定か実績かは、それぞれの説明欄に書きます。
+        同時行動・マーカーは入りません。予定か実績かは、それぞれの説明欄に書きます。
       </p>
       <div className="inline-actions">
         <label className="field-inline">

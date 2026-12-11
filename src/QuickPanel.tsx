@@ -49,14 +49,14 @@ export default function QuickPanel({ markerCandidates, sessionCandidates, showMa
         </>}
 
         {showSessions && <>
-        <span className="field-label">ながらを始める（終わったら上の帯で「今で終了」）</span>
+        <span className="field-label">同時行動を始める（終わったら上の帯で「今で終了」）</span>
         <div className="quick-list">
           {sessionCandidates.map((label) => (
             <button key={label} type="button" className="quick solid nagara" onClick={() => onStartSession(label)}>＋{label}</button>
           ))}
         </div>
         <form className="chip-add" onSubmit={(ev) => { ev.preventDefault(); if (sessionText.trim() !== "") onStartSession(sessionText.trim()); }}>
-          <input maxLength={TEXT_MAX.short} type="text" value={sessionText} placeholder="自由入力（例：ラジオ）" aria-label="ながらの自由入力" onChange={(e) => setSessionText(e.target.value)} />
+          <input maxLength={TEXT_MAX.short} type="text" value={sessionText} placeholder="自由入力（例：動画・音楽）" aria-label="同時行動の自由入力" onChange={(e) => setSessionText(e.target.value)} />
           <button type="submit" className="secondary-btn small" disabled={sessionText.trim() === ""}>開始</button>
         </form>
         </>}

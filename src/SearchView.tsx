@@ -174,7 +174,7 @@ export default function SearchView({ events, nagara, markers, settings, nowLocal
                       <button type="button" className="search-card" onClick={() => onOpenSession(h.session)}>
                         <span className="search-when">{whenOf(h)}</span>
                         <span className="search-title">{h.session.label}</span>
-                        <span className="search-meta">{h.session.type === "place" ? "場所" : "ながら"}</span>
+                        <span className="search-meta">{h.session.type === "place" ? "場所" : "同時行動"}</span>
                       </button>
                     </li>
                   );

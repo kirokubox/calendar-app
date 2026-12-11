@@ -3,7 +3,8 @@ import AutoGrowTextarea from "./AutoGrowTextarea";
 import { Icon } from "./Icon";
 import DateField from "./DateField";
 import DateTimeRow from "./DateTimeRow";
-import { COLOR_HEX, COLOR_IDS, FIXED_NAGARA, FIXED_PLACES } from "./constants";
+import { COLOR_HEX, COLOR_IDS, FIXED_PLACES } from "./constants";
+import { nagaraLabelNames } from "./nagaraLabelLogic";
 import { colorDisplayName } from "./colors";
 import { addDays, datePart, formatShortDate, joinLocal, timePart, toLocal, weekdayName } from "./dateUtils";
 import {
@@ -183,12 +184,8 @@ export default function EventModal({
   const subcategoryIsNew = subcategory.trim() !== "" && !colorSubcategories.includes(subcategory.trim());
   const colorPeople = useMemo(() => colorRecentSuggestions(events, colorId, now.slice(0, 10), (event) => event.people), [events, colorId, now]);
   const colorPlaces = useMemo(() => colorRecentSuggestions(events, colorId, now.slice(0, 10), (event) => event.places), [events, colorId, now]);
-  const colorNagara = useMemo(() => {
-    const byEvent = new Map<string, string[]>();
-    for (const item of nagara) if (item.type === "nagara" && item.eventId) byEvent.set(item.eventId, [...(byEvent.get(item.eventId) ?? []), item.label]);
-    return colorSuggestions(events, colorId, now.slice(0, 10), (event) => byEvent.get(event.id) ?? []);
-  }, [events, nagara, colorId, now]);
-  const nagaraList = useMemo(() => nagaraLabelSuggestions(nagara, "nagara"), [nagara]);
+  // 同時行動の候補は、設定「同時行動」の一覧の順（v2.6.0）
+  const nagaraList = useMemo(() => nagaraLabelNames(settings, nagara, []), [settings, nagara]);
   const sessionLabelList = useMemo(() => nagaraLabelSuggestions(nagara), [nagara]);
   // 外側のタップは「閉じる」と同じ扱い（保存しない）
   const backdrop = useBackdropClose(requestPassiveClose);
@@ -383,7 +380,7 @@ export default function EventModal({
     if (!canApplyFollowing(occurrenceRule ?? undefined, event.recurrenceDate)) return "ルールの期間外の予定です";
     if (askScope.allDay || datePart(askScope.start) !== event.recurrenceDate) return "日付を変えたときは、この予定だけに反映します";
     if (askScope.kind !== event.kind) return "種別を変えたときは、この予定だけに反映します";
-    if (drafts.some((d) => d.start !== null)) return "時間を指定したながらは、この予定だけに反映します";
+    if (drafts.some((d) => d.start !== null)) return "時間を指定した同時行動は、この予定だけに反映します";
     return null;
   })();
 
@@ -469,7 +466,7 @@ export default function EventModal({
         {mode === "new" && !settings.planOnly && items.nagara && (
           <div className="segmented tabs" role="tablist" aria-label="入力の種類">
             <button type="button" role="tab" aria-selected={tab === "event"} className={tab === "event" ? "on" : ""} onClick={() => setTab("event")}>予定・実績</button>
-            <button type="button" role="tab" aria-selected={tab === "session"} className={tab === "session" ? "on" : ""} onClick={() => setTab("session")}>ながら</button>
+            <button type="button" role="tab" aria-selected={tab === "session"} className={tab === "session" ? "on" : ""} onClick={() => setTab("session")}>同時行動</button>
           </div>
         )}
 
@@ -620,8 +617,7 @@ export default function EventModal({
               drafts={drafts}
               onChange={setDrafts}
               suggestions={nagaraList}
-              priority={colorNagara}
-              fixed={FIXED_NAGARA}
+              fixed={nagaraList}
               allowTime={!isRule}
               eventStart={allDay || isRule ? joinLocal(startDate, "09:00") : start}
               eventEnd={allDay || isRule ? joinLocal(startDate, "10:00") : end}

@@ -5,6 +5,8 @@ import { backupFileName, buildBackup, summarizeBackup, validateBackup, type Back
 import { APP_VERSION, COLOR_HEX, COLOR_IDS } from "./constants";
 import ParentSettings from "./ParentSettings";
 import SubcategorySettings from "./SubcategorySettings";
+import NagaraLabelSettings from "./NagaraLabelSettings";
+import { nagaraLabelNames, type NagaraLabelChange } from "./nagaraLabelLogic";
 import type { SubcategoryChange } from "./subcategoryLogic";
 import { parentNamesOf } from "./parentLogic";
 import { colorDisplayName } from "./colors";
@@ -46,6 +48,8 @@ interface Props {
   onRenamePlaceKind: (from: string, to: string) => Promise<void>;
   /** 細分類の名前を変える・まとめる・消す（v2.3.0。記録の書き換えと設定を一緒に保存） */
   onChangeSubcategory: (change: SubcategoryChange) => Promise<void>;
+  /** 同時行動の名前を変える・まとめる・消す（v2.6.0） */
+  onChangeNagaraLabel: (change: NagaraLabelChange) => Promise<void>;
   onAddRule: () => void;
   onEditRule: (rule: RecurrenceRule) => void;
   onToggleRule: (rule: RecurrenceRule) => Promise<void>;
@@ -73,9 +77,9 @@ function displayDateTime(iso: string): string {
 // .ics の読み取り（ical.js）は大きいので、取り込みの画面を開いたときだけ読む（v1.8.0）
 const IcsImportSettings = lazy(() => import("./IcsImportSettings"));
 
-type SettingScreen = "home" | "items" | "places" | "start" | "week" | "plan" | "labels" | "parents" | "subcats" | "bedtime" | "work" | "last" | "markers" | "recurrence" | "ai" | "ics" | "icsImport" | "google" | "backup" | "about";
+type SettingScreen = "home" | "items" | "places" | "nagara" | "start" | "week" | "plan" | "labels" | "parents" | "subcats" | "bedtime" | "work" | "last" | "markers" | "recurrence" | "ai" | "ics" | "icsImport" | "google" | "backup" | "about";
 const SCREEN_TITLE: Record<SettingScreen, string> = {
-  home: "設定", items: "記録する項目", places: "場所の種類", start: "起動時の表示", week: "週の始まり", plan: "予定だけモード",
+  home: "設定", items: "記録する項目", places: "場所の種類", nagara: "同時行動", start: "起動時の表示", week: "週の始まり", plan: "予定だけモード",
   labels: "カテゴリ（色ごとの名前）", parents: "大分類", subcats: "細分類", bedtime: "就寝予定の時刻", work: "仕事と休み",
   last: "前回からの日数", markers: "マーカー", recurrence: "繰り返し", ai: "AI用の書き出し", ics: "ほかのカレンダーへ書き出し",
   icsImport: "ほかのカレンダーから取り込み", google: "従来形式の取り込み", backup: "バックアップ", about: "このアプリについて",
@@ -131,7 +135,7 @@ function ChoiceList<T extends string | number>({ options, value, disabled, onPic
 }
 
 export default function SettingsView({
-  settings, initialScreen = "home", events, nagara, revisions, recurrences, markers, activeSleep, ruleMessage, onBack, onSaveSettings, onRenameMarker, onRenamePlaceKind, onChangeSubcategory, onAddRule, onEditRule, onToggleRule, onDeleteRecurrence, onRestore, onImportGoogle,
+  settings, initialScreen = "home", events, nagara, revisions, recurrences, markers, activeSleep, ruleMessage, onBack, onSaveSettings, onRenameMarker, onRenamePlaceKind, onChangeSubcategory, onChangeNagaraLabel, onAddRule, onEditRule, onToggleRule, onDeleteRecurrence, onRestore, onImportGoogle,
 }: Props) {
   const [labels, setLabels] = useState<Record<string, string>>({ ...settings.colorLabels });
   const [labelMessage, setLabelMessage] = useState("");
@@ -202,7 +206,7 @@ export default function SettingsView({
     setBusy(true);
     try {
       await onSaveSettings({ ...settings, weekStartDay: day });
-      setWeekMessage("保存しました");
+      setWeekMessage(`週の始まりを${weekdayName(day)}曜日にしました。週の表示と振り返りの週は${weekdayName(day)}曜日から数えます。`);
     } catch (e) {
       setWeekMessage(e instanceof Error ? e.message : "保存できませんでした");
     }
@@ -326,27 +330,37 @@ export default function SettingsView({
 
       <div className="settings-body" ref={bodyRef} onScroll={(e) => { if (screen === "home") homeScroll.current = e.currentTarget.scrollTop; }}>
         {screen === "home" && <>
-          <section className="settings-menu"><h2>表示</h2>
-            <SettingRow label="起動時の表示" value={{ day: "日", week: "週", month: "月" }[settings.startView]} onClick={() => setScreen("start")} />
+          {/* 節は「何について決めるか」で分ける。変えると何が変わるかは節の下の1行で伝える（v2.6.0。設定の共通ルール 2026-12-12） */}
+          <section className="settings-menu"><h2>期間</h2>
             <SettingRow label="週の始まり" value={`${weekdayName(settings.weekStartDay)}曜日`} onClick={() => setScreen("week")} />
-            <SwitchRow label="予定だけモード" checked={settings.planOnly === true} disabled={busy} onChange={(checked) => {
-              setBusy(true);
-              void onSaveSettings({ ...settings, planOnly: checked }).then(() => setPlanOnlyMessage("")).catch((err) => setPlanOnlyMessage(err instanceof Error ? err.message : "保存できませんでした")).finally(() => setBusy(false));
-            }} />
-            <p className="settings-foot">オンにすると実績・ながら・マーカーの入力を隠し、振り返りは予定で数えます。</p>
-            {planOnlyMessage && <p className="settings-foot" role="alert">{planOnlyMessage}</p>}
+            <p className="settings-foot">1週間の始まりです。週の表示と振り返りの週の期間がこれで決まります。</p>
+          </section>
+          <section className="settings-menu"><h2>仕事と睡眠</h2>
+            <SettingRow label="仕事と休み" value={workSummary(settings)} onClick={() => setScreen("work")} />
+            <SettingRow label="就寝予定の時刻" value={`仕事前 ${settings.weekdayBedtime ?? "未設定"}・休日前 ${settings.holidayBedtime ?? "未設定"}`} onClick={() => setScreen("bedtime")} />
+            <p className="settings-foot">仕事の日と寝る時刻です。「就寝まで」のお知らせと、振り返りの仕事・通勤の数え方に使います。</p>
           </section>
           <section className="settings-menu"><h2>記録</h2>
             <SettingRow label="記録する項目" value={recordItemsSummary(items)} onClick={() => setScreen("items")} />
             <SettingRow label="カテゴリ（色ごとの名前）" onClick={() => setScreen("labels")} />
             <SettingRow label="大分類" value={`${parentNamesOf(settings).length}つ`} onClick={() => setScreen("parents")} />
             {items.subcategory && <SettingRow label="細分類" onClick={() => setScreen("subcats")} />}
-            <SettingRow label="就寝予定の時刻" value={`仕事前 ${settings.weekdayBedtime ?? "未設定"}・休日前 ${settings.holidayBedtime ?? "未設定"}`} onClick={() => setScreen("bedtime")} />
-            <SettingRow label="仕事と休み" value={workSummary(settings)} onClick={() => setScreen("work")} />
-            <SettingRow label="前回からの日数の項目" onClick={() => setScreen("last")} />
             {items.places && <SettingRow label="場所の種類" value={`${placeKindsOf(settings).length}種類`} onClick={() => setScreen("places")} />}
+            {items.nagara && <SettingRow label="同時行動" value={`${nagaraLabelNames(settings, nagara, recurrences).length}つ`} onClick={() => setScreen("nagara")} />}
             {items.markers && <SettingRow label="マーカー" onClick={() => setScreen("markers")} />}
+            <SettingRow label="前回からの日数の項目" onClick={() => setScreen("last")} />
+          </section>
+          <section className="settings-menu"><h2>入力</h2>
             <SettingRow label="繰り返し" onClick={() => setScreen("recurrence")} />
+          </section>
+          <section className="settings-menu"><h2>表示</h2>
+            <SettingRow label="起動時の表示" value={{ day: "日", week: "週", month: "月" }[settings.startView]} onClick={() => setScreen("start")} />
+            <SwitchRow label="予定だけモード" checked={settings.planOnly === true} disabled={busy} onChange={(checked) => {
+              setBusy(true);
+              void onSaveSettings({ ...settings, planOnly: checked }).then(() => setPlanOnlyMessage("")).catch((err) => setPlanOnlyMessage(err instanceof Error ? err.message : "保存できませんでした")).finally(() => setBusy(false));
+            }} />
+            <p className="settings-foot">オンにすると実績・同時行動・マーカーの入力を隠し、振り返りは予定で数えます。</p>
+            {planOnlyMessage && <p className="settings-foot" role="alert">{planOnlyMessage}</p>}
           </section>
           <section className="settings-menu"><h2>データ</h2>
             <SettingRow label="バックアップ" onClick={() => setScreen("backup")} />
@@ -397,6 +411,8 @@ export default function SettingsView({
         </section>}
 
         {screen === "places" && <PlaceKindSettings settings={settings} events={events} nagara={nagara} recurrences={recurrences} onSaveSettings={onSaveSettings} onRenameKind={onRenamePlaceKind} />}
+
+        {screen === "nagara" && <NagaraLabelSettings settings={settings} nagara={nagara} recurrences={recurrences} onSaveSettings={onSaveSettings} onChange={onChangeNagaraLabel} />}
 
         {screen === "week" && <section>
           <ChoiceList options={Array.from({ length: 7 }, (_, i) => ({ value: i, label: `${weekdayName(i)}曜日` }))} value={settings.weekStartDay} disabled={busy} onPick={(d) => void changeWeekStart(d)} />
@@ -452,7 +468,7 @@ export default function SettingsView({
         {screen === "google" && <GoogleImportSettings events={events} settings={settings} onSaveSettings={onSaveSettings} onImport={onImportGoogle} />}
 
         {screen === "backup" && <section>
-          <p className="hint">現在 {events.length} 件の予定・実績、{nagara.length} 件のながら・場所、{markers.length} 件のマーカーがあります。</p>
+          <p className="hint">現在 {events.length} 件の予定・実績、{nagara.length} 件の同時行動・場所、{markers.length} 件のマーカーがあります。</p>
           <div className="settings-menu">
             <button type="button" className="setting-row" onClick={exportJson}><span className="setting-row-name">バックアップを保存</span><span className="setting-row-value">写真なし</span></button>
             <button type="button" className="setting-row" onClick={() => void exportZip()} disabled={busy}><span className="setting-row-name">写真つきバックアップを保存</span></button>
@@ -475,7 +491,7 @@ export default function SettingsView({
                 ・保存した日時 {displayDateTime(pending.backup.exportedAt)}
               </p>
               <p className="hint">
-                同じ予定・実績・ながら・マーカーは上書きされ、それ以外は追加されます。カテゴリ・前回の一覧の設定は上書きされます
+                同じ予定・実績・同時行動・マーカーは上書きされ、それ以外は追加されます。カテゴリ・前回の一覧の設定は上書きされます
                 {pending.sourceVersion === 1 ? "（古い形式のバックアップなので、週の始まり・大分類・前回の一覧は今の設定のままです）" : ""}。
               </p>
               <div className="inline-actions">

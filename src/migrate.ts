@@ -3,6 +3,7 @@ import { cleanNames, cleanWeekdays } from "./workdayLogic.js";
 import { isRecordItems } from "./recordItems.js";
 import { COLOR_KEYS, defaultCategoryParents, defaultSettings } from "./constants.js";
 import { defaultParentDefs, readParentDefs } from "./parentLogic.js";
+import { readNagaraOrder } from "./nagaraLabelLogic.js";
 import { readSubcategoryOrder } from "./subcategoryLogic.js";
 import type { CalendarEvent, LastItem, MarkerPair, ParentCategory, Settings } from "./types.js";
 
@@ -128,10 +129,16 @@ export function migrateSettings(raw: unknown): Settings {
     ...placeSettingsOf(raw),
     ...parentSettingsOf(raw),
     ...subcategorySettingsOf(raw),
+    ...nagaraOrderSettingsOf(raw),
   };
 }
 
 /** 細分類の並び（v2.3.0）。形の違う値は捨てる */
+export function nagaraOrderSettingsOf(raw: Record<string, unknown>): Pick<Settings, "nagaraOrder"> {
+  const order = readNagaraOrder(raw.nagaraOrder);
+  return order ? { nagaraOrder: order } : {};
+}
+
 export function subcategorySettingsOf(raw: Record<string, unknown>): Pick<Settings, "subcategoryOrder"> {
   const order = readSubcategoryOrder(raw.subcategoryOrder);
   return order ? { subcategoryOrder: order } : {};
