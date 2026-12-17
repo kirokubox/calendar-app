@@ -83,6 +83,7 @@
     "src/subcategoryLogic.ts",
     "tests/subcategoryLogic.test.ts",
     "src/nagaraLabelLogic.ts",
-    "tests/nagaraLabelLogic.test.ts"
+    "tests/nagaraLabelLogic.test.ts",
+    "tests/reviewColorsOrder.test.ts"
   ]
 }

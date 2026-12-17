@@ -1,6 +1,6 @@
 import { defaultSettings } from "./constants.js";
 // 振り返り（集計）の純粋ロジック：期間・主行動の等分スイープ・未記録・前期間差・棒グラフ・ながら交差・書式。
-import { colorDisplayName } from "./colors.js";
+import { colorDisplayName, colorHex } from "./colors.js";
 import { parentNamesOf, parentOf, sleepParentOf } from "./parentLogic.js";
 import { isHoliday } from "./holidays.js";
 import { addDays, addMonths, diffDays, formatMonthLabel, formatShortDate, startOfMonth, startOfWeek, toLocal } from "./dateUtils.js";
@@ -430,34 +430,39 @@ function liveDetailKeys(stats: BreakdownStats): string[] {
   return Object.keys(stats.byDetail).filter((k) => stats.byDetail[k] > EPS);
 }
 
-/** 多い順にパレットを順番に割り当てる（同じグラフの中で色が重ならない） */
-function paletteBy(list: Array<[string, number]>): Map<string, string> {
-  const sorted = [...list].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
-  return new Map(sorted.map(([k], i) => [k, DETAIL_PALETTE[i % DETAIL_PALETTE.length]]));
+/** カテゴリ（色キー）の色：カレンダー本体で設定した色（v2.8.0。以前は大分類の中で多い順にパレットを割り当てていた） */
+export function categoryColorOf(key: string): string {
+  return colorHex(key);
 }
 
-/** 大分類ごとに、カテゴリ（色キー）へ多い順に色を割り当てる */
-function categoryColors(stats: BreakdownStats, settings: Settings): Map<string, string> {
-  const byParent = new Map<string, Array<[string, number]>>();
-  for (const [key, m] of Object.entries(stats.byColor)) {
-    if (m <= EPS) continue;
-    const p = parentOf(key, settings);
-    byParent.set(p, [...(byParent.get(p) ?? []), [key, m]]);
-  }
-  const colors = new Map<string, string>();
-  for (const list of byParent.values()) for (const [k, c] of paletteBy(list)) colors.set(k, c);
-  return colors;
+function categoryColors(stats: BreakdownStats): Map<string, string> {
+  return new Map(Object.keys(stats.byColor).map((key) => [key, categoryColorOf(key)]));
 }
 
-/** カテゴリの中で、細分類の行へ多い順に色を割り当てる */
-function detailColors(stats: BreakdownStats): Map<string, string> {
-  const byColor = new Map<string, Array<[string, number]>>();
-  for (const k of liveDetailKeys(stats)) {
-    const c = k.split(SEP)[0];
-    byColor.set(c, [...(byColor.get(c) ?? []), [k, stats.byDetail[k]]]);
-  }
+/** 細分類のキー同士の並び（名前の順。細分類なしが先）。色の割り当てと、同じ時間の行の並びに使う */
+function byDetailKey(a: string, b: string): number {
+  return a.localeCompare(b);
+}
+
+/**
+ * カテゴリの中で、細分類へ名前の順にパレットを割り当てる（v2.8.0。時間の順位が入れ替わっても色が変わらない）。
+ * 色を決めるだけで、行の並び（時間の多い順）とは別。extra（前期）にしかない細分類は、今期の細分類のあとに名前の順で続ける
+ * （時間構成・積み上げ・前期間との差で、今期にある細分類の色がそろう）
+ */
+export function detailColors(stats: Pick<BreakdownStats, "byDetail">, extra?: Pick<BreakdownStats, "byDetail">): Map<string, string> {
+  const live = (st: Pick<BreakdownStats, "byDetail">) => Object.keys(st.byDetail).filter((k) => st.byDetail[k] > EPS);
+  const byColor = new Map<string, string[]>();
+  const add = (keys: string[]) => {
+    const fresh = keys.filter((k) => !(byColor.get(k.split(SEP)[0]) ?? []).includes(k)).sort(byDetailKey);
+    for (const k of fresh) {
+      const c = k.split(SEP)[0];
+      byColor.set(c, [...(byColor.get(c) ?? []), k]);
+    }
+  };
+  add(live(stats));
+  if (extra) add(live(extra));
   const colors = new Map<string, string>();
-  for (const list of byColor.values()) for (const [k, c] of paletteBy(list)) colors.set(k, c);
+  for (const list of byColor.values()) list.forEach((k, i) => colors.set(k, DETAIL_PALETTE[i % DETAIL_PALETTE.length]));
   return colors;
 }
 
@@ -475,7 +480,7 @@ function dayCounts(stats: BreakdownStats): { byColor: Map<string, number>; byDet
 export function buildBreakdown(stats: BreakdownStats, settings: Settings): Breakdown {
   const total = stats.periodMinutes;
   const ratio = (m: number) => (total > 0 ? m / total : 0);
-  const catColors = categoryColors(stats, settings);
+  const catColors = categoryColors(stats);
   const detColors = detailColors(stats);
   const days = dayCounts(stats);
   const parents: BreakdownParent[] = parentNamesOf(settings).map((name) => ({ name, minutes: 0, ratio: 0, children: [] }));
@@ -503,7 +508,7 @@ export function buildBreakdown(stats: BreakdownStats, settings: Settings): Break
       c.parentRatio = p.minutes > 0 ? c.minutes / p.minutes : 0;
       if (c.key !== direct && !c.details.some((d) => d.named)) c.details = [];
       for (const d of c.details) d.parentRatio = c.minutes > 0 ? d.minutes / c.minutes : 0;
-      c.details.sort((a, b) => b.minutes - a.minutes || a.key.localeCompare(b.key));
+      c.details.sort((a, b) => b.minutes - a.minutes || byDetailKey(a.key, b.key));
     }
     if (direct) {
       const category = cats.get(direct)!;
@@ -552,13 +557,17 @@ export interface DiffRow {
   key?: string;
   /** 細分類の行のカテゴリの色キー（v2.3.0 の横棒の3段目） */
   category?: string;
+  /** 細分類の行のキー（v2.8.0。時間構成と同じ色を引く） */
+  detailKey?: string;
 }
 
-/** 今期・前期・差（評価の言葉は付けない）。大分類の下にカテゴリ、その下に細分類（手で入れたものがあるときだけ）、最後に未記録 */
+/** 今期・前期・差（評価の言葉は付けない）。大分類の下にカテゴリ、その下に細分類（手で入れたものがあるときだけ）、最後に未記録。
+ *  並びは時間構成（buildBreakdown）と同じ（v2.8.0で差の棒もこの順にした）：大分類は設定の順、カテゴリ・細分類は今期の多い順、同じ時間ならキーの順。
+ *  前期にしかない大分類は設定の位置、前期にしかないカテゴリ・細分類は今期0なので同じ親の中の最後 */
 export function buildDiffRows(cur: ReviewStats, prev: ReviewStats, settings: Settings): DiffRow[] {
   const keys = [...new Set([...Object.keys(cur.byDetail), ...Object.keys(prev.byDetail)])]
     .filter((k) => (cur.byDetail[k] ?? 0) > EPS || (prev.byDetail[k] ?? 0) > EPS);
-  const cats = new Map<string, { now: number; prev: number; details: Array<{ name: string; named: boolean; now: number; prev: number }> }>();
+  const cats = new Map<string, { now: number; prev: number; details: Array<{ key: string; name: string; named: boolean; now: number; prev: number }> }>();
   for (const k of keys) {
     const colorKey = k.split(SEP)[0];
     const c = cats.get(colorKey) ?? { now: 0, prev: 0, details: [] };
@@ -567,7 +576,7 @@ export function buildDiffRows(cur: ReviewStats, prev: ReviewStats, settings: Set
     c.now += now;
     c.prev += pv;
     const name = detailNameOf(k);
-    c.details.push({ name: name || NO_DETAIL_LABEL, named: name !== "", now, prev: pv });
+    c.details.push({ key: k, name: name || NO_DETAIL_LABEL, named: name !== "", now, prev: pv });
     cats.set(colorKey, c);
   }
   const rows: DiffRow[] = [];
@@ -584,10 +593,10 @@ export function buildDiffRows(cur: ReviewStats, prev: ReviewStats, settings: Set
     for (const x of kids) {
       if (x.key !== direct) rows.push({ name: x.name, now: x.now, prev: x.prev, diff: x.now - x.prev, depth: 1, parent, key: x.key });
       if (x.key !== direct && !x.details.some((d) => d.named)) continue;
-      for (const d of [...x.details].sort((a, b) => b.now - a.now || a.name.localeCompare(b.name))) {
+      for (const d of [...x.details].sort((a, b) => b.now - a.now || byDetailKey(a.key, b.key))) {
         const directDetail = x.key === direct;
         rows.push({ name: directDetail && !d.named ? unnamedDetail(x.name) : d.name, now: d.now, prev: d.prev, diff: d.now - d.prev,
-          depth: directDetail ? 1 : 2, parent, category: x.key });
+          depth: directDetail ? 1 : 2, parent, category: x.key, detailKey: d.key });
       }
     }
   }
@@ -645,7 +654,7 @@ export interface StackedDay {
  * カテゴリを選ぶとその中の細分類（手で入れた細分類が無ければカテゴリ1色）、人は単色。
  */
 export function stackedBarSeries(stats: ReviewStats, target: BarTarget, settings: Settings): StackedDay[] {
-  const catColors = categoryColors(stats, settings);
+  const catColors = categoryColors(stats);
   const detColors = detailColors(stats);
   const namedInColor = (key: string) => liveDetailKeys(stats).some((k) => k.split(SEP)[0] === key && detailNameOf(k) !== "");
   const direct = target.type === "parent" ? singleActiveCategory(stats, target.name, settings) : undefined;

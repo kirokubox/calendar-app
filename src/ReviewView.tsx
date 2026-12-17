@@ -14,7 +14,7 @@ import { PieChart, StackedBarChart, StackedDetailPanel, type PieSlice } from "./
 import { availableReviewSections, hiddenReviewSections, isReviewSectionVisible, moveReviewSection, reviewSectionOrder, REVIEW_SECTIONS } from "./reviewSections";
 import {
   activeCategoryKeys, nagaraActivityRows, defaultBarTarget, barTargetId, buildBreakdown, minutesPerDay, buildDiffRows, categoryName, computeReview, formatDuration, formatPercent, formatShare,
-  detailColor, equivalentPreviousCutoff, formatSigned, parentOf, periodCutoff, periodLabel, periodOf, planOnlyReviewEvents, shiftPeriod, stackedBarSeries,
+  categoryColorOf, detailColor, detailColors, equivalentPreviousCutoff, formatSigned, parentOf, periodCutoff, periodLabel, periodOf, planOnlyReviewEvents, shiftPeriod, stackedBarSeries,
   unconfirmedInPeriod, type BarTarget, type PeriodKind,
 } from "./reviewLogic";
 import type { ActiveSleep, CalendarEvent, Marker, Nagara, ParentCategory, Settings } from "./types";
@@ -86,7 +86,8 @@ export default function ReviewView({ events, nagara, markers, activeSleep = null
   const [openDiff, setOpenDiff] = useState<string | null>(null);
   // 差の横棒で開いているカテゴリ（v2.3.0。押すとその中の細分類の棒が開く）
   const [openDiffCategory, setOpenDiffCategory] = useState<string | null>(null);
-  const categoryColorMap = useMemo(() => new Map(breakdown.parents.flatMap((p) => p.children.map((c) => [c.key, c.color] as const))), [breakdown]);
+  // v2.8.0：差の棒の色は時間構成と同じ。カテゴリは設定色、細分類はカテゴリの中の名前の順（前期にしかない細分類は今期の細分類のあと）
+  const diffDetailColors = useMemo(() => detailColors(stats, prevStats), [stats, prevStats]);
   const effectiveTarget = target.type === "color" && activeCategoryKeys(stats, parentOf(target.key, settings), settings).length <= 1
     ? { type: "parent" as const, name: parentOf(target.key, settings) }
     : target;
@@ -342,7 +343,7 @@ export default function ReviewView({ events, nagara, markers, activeSleep = null
         {visible("diff") && <section style={{ order: sectionOrder.indexOf("diff") + 1 }}>
           <h2>前期間との差</h2>
           <p className="hint">前期間：{periodLabel(prevPeriod)}{partialPeriod ? "（今期と同じ経過時間まで）" : ""}</p>
-          {/* v1.10.0：大分類ごとの横棒（v1.15.0：押すとカテゴリの棒）。枠＝前期、塗り＝今期、はみ出た斜線＝増えた分。変化の大きい順 */}
+          {/* v1.10.0：大分類ごとの横棒（v1.15.0：押すとカテゴリの棒）。枠＝前期、塗り＝今期、はみ出た斜線＝増えた分。v2.8.0：時間構成と同じ順・同じ色 */}
           <ul className="diff-bars">
             {bars.map((b) => {
               const color = parentColorOf(b.name, settings);
@@ -357,7 +358,7 @@ export default function ReviewView({ events, nagara, markers, activeSleep = null
                     : <DiffBarBody bar={b} label={label} color={color} />}
                   {open && <ul className="diff-bars diff-children">
                     {b.children.map((c) => {
-                      const cColor = (c.key && categoryColorMap.get(c.key)) || detailColor(c.key ?? c.name);
+                      const cColor = c.key ? categoryColorOf(c.key) : (c.detailKey && diffDetailColors.get(c.detailKey)) || detailColor(c.name);
                       const cId = c.key ?? c.name;
                       const cOpen = openDiffCategory === cId && c.children.length > 0;
                       // v2.3.0：カテゴリの棒を押すと、その中の細分類の棒（細分類を入れた記録があるカテゴリだけ）
@@ -369,7 +370,7 @@ export default function ReviewView({ events, nagara, markers, activeSleep = null
                               </button>
                             : <DiffBarBody bar={c} label={c.name} color={cColor} />}
                           {cOpen && <ul className="diff-bars diff-children">
-                            {c.children.map((d) => <li key={d.name} className="diff-bar"><DiffBarBody bar={d} label={d.name} color={cColor} /></li>)}
+                            {c.children.map((d) => <li key={d.name} className="diff-bar"><DiffBarBody bar={d} label={d.name} color={(d.detailKey && diffDetailColors.get(d.detailKey)) || cColor} /></li>)}
                           </ul>}
                         </li>
                       );

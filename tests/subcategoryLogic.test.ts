@@ -89,5 +89,6 @@ test("前期間との差：1カテゴリなら大分類の棒の中に細分類�
   const prev = computeReview([ev("c", "3", "食事", "2026-12-01T09:00", "2026-12-01T10:00"), ev("d", "3", "通勤", "2026-12-01T12:00", "2026-12-01T13:00")], [], { start: "2026-12-01", end: "2026-12-08" } as never, true, undefined, s);
   const bars = diffBars(buildDiffRows(cur, prev, s));
   const parent = bars.find((b) => b.children.some((c) => c.name === "食事"))!;
-  assert.deepEqual(parent.children.map((d) => [d.name, d.now, d.prev]), [["食事", 120, 60], ["通勤", 0, 60], ["生活の架空（細分類なし）", 30, 0]]);
+  // v2.8.0：時間構成と同じ順（今期の多い順。前期にしかない通勤は最後）
+  assert.deepEqual(parent.children.map((d) => [d.name, d.now, d.prev]), [["食事", 120, 60], ["生活の架空（細分類なし）", 30, 0], ["通勤", 0, 60]]);
 });
