@@ -203,7 +203,7 @@ export default function ReviewView({ events, nagara, markers, activeSleep = null
     return <div className="review">
       <header className="topbar">
         <div className="topbar-row">
-          <button type="button" className="text-btn" onClick={() => setOpenNagara(null)}><Icon name="arrow-left" size={18} />戻る</button>
+          <button type="button" className="text-btn" data-page-back onClick={() => setOpenNagara(null)}><Icon name="arrow-left" size={18} />戻る</button>
           <h1 className="settings-title">{selectedNagara.label}</h1>
         </div>
       </header>
@@ -232,7 +232,7 @@ export default function ReviewView({ events, nagara, markers, activeSleep = null
     <div className="review">
       <header className="topbar">
         <div className="topbar-row">
-          <button type="button" className="text-btn" onClick={onBack}><Icon name="arrow-left" size={18} />カレンダーへ</button>
+          <button type="button" className="text-btn" data-page-back onClick={onBack}><Icon name="arrow-left" size={18} />カレンダーへ</button>
           <h1 className="settings-title">振り返り</h1>
         </div>
         <div className="review-nav">
@@ -289,7 +289,7 @@ export default function ReviewView({ events, nagara, markers, activeSleep = null
         <section>
           <h2>時間構成{drilled ? `：${drilled.name}` : ""}{drilledCat ? `＞${drilledCat.name}` : ""}</h2>
           {drilled && (
-            <button type="button" className="secondary-btn small" onClick={() => drilledCat ? setDrillCat(null) : openParent(null)}><Icon name="arrow-left" size={16} />戻る</button>
+            <button type="button" className="secondary-btn small" data-page-back onClick={() => drilledCat ? setDrillCat(null) : openParent(null)}><Icon name="arrow-left" size={16} />戻る</button>
           )}
           <PieChart slices={slices} onSelect={detailRows ? undefined : drilled
             ? (key) => { if (drilled.children.some((c) => c.key === key && c.details.length > 0)) setDrillCat(key); }

@@ -459,7 +459,7 @@ export default function EventModal({
         <div className="sheet-head">
           <h2>{heading}</h2>
           <div className="sheet-head-actions">
-            <button type="button" className="text-btn" onClick={requestPassiveClose}>閉じる</button>
+            <button type="button" className="text-btn" data-dismiss onClick={requestPassiveClose}>閉じる</button>
           </div>
         </div>
 
@@ -722,13 +722,13 @@ export default function EventModal({
             <button type="button" className="secondary-btn" disabled={busy} onClick={() => saveWithScope("single")}>この予定だけ</button>
             <button type="button" className="primary-btn" disabled={busy || followingBlockedReason !== null} onClick={() => saveWithScope("following")}>この日以降</button>
             <p className="hint">{followingBlockedReason ?? "この予定と、今日以降の未編集の予定を同じ内容にします。"}</p>
-            <button type="button" className="text-btn" disabled={busy} onClick={() => setAskScope(null)}>キャンセル</button>
+            <button type="button" className="text-btn" disabled={busy} data-dismiss onClick={() => setAskScope(null)}>キャンセル</button>
           </div>
         </div>}
         {confirmDiscard && <div className="scope-overlay">
           <div className="scope-choice" role="alertdialog" aria-modal="true" aria-label="入力を破棄">
             <p>入力した内容を破棄しますか？</p>
-            <div className="inline-actions"><button type="button" className="secondary-btn" onClick={() => setConfirmDiscard(false)}>キャンセル</button><button type="button" className="danger-btn" onClick={() => afterDiscard.current()}>破棄</button></div>
+            <div className="inline-actions"><button type="button" className="secondary-btn" data-dismiss onClick={() => setConfirmDiscard(false)}>キャンセル</button><button type="button" className="danger-btn" onClick={() => afterDiscard.current()}>破棄</button></div>
           </div>
         </div>}
       </div>

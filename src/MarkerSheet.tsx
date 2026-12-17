@@ -74,7 +74,7 @@ export default function MarkerSheet({ marker, markers, candidates, onSave, onDel
         <div className="sheet-head">
           <h2>マーカー</h2>
           <div className="sheet-head-actions">
-            <button type="button" className="text-btn" onClick={requestClose}>閉じる</button>
+            <button type="button" className="text-btn" data-dismiss onClick={requestClose}>閉じる</button>
           </div>
         </div>
         <input maxLength={TEXT_MAX.short} className="title-input" type="text" value={label} list="marker-label-suggestions" onChange={(e) => setLabel(e.target.value)} aria-label="ラベル" />
@@ -107,7 +107,7 @@ export default function MarkerSheet({ marker, markers, candidates, onSave, onDel
           <button type="button" className="secondary-btn danger-text" onClick={handleDelete} disabled={busy}>削除</button>
           <button type="button" className="primary-btn" onClick={handleSave} disabled={!!error || busy}>保存</button>
         </div>
-        {confirmDiscard && <div className="scope-overlay"><div className="scope-choice" role="alertdialog" aria-modal="true" aria-label="入力を破棄"><p>入力した内容を破棄しますか？</p><div className="inline-actions"><button type="button" className="secondary-btn" onClick={() => setConfirmDiscard(false)}>キャンセル</button><button type="button" className="danger-btn" onClick={onClose}>破棄</button></div></div></div>}
+        {confirmDiscard && <div className="scope-overlay"><div className="scope-choice" role="alertdialog" aria-modal="true" aria-label="入力を破棄"><p>入力した内容を破棄しますか？</p><div className="inline-actions"><button type="button" className="secondary-btn" data-dismiss onClick={() => setConfirmDiscard(false)}>キャンセル</button><button type="button" className="danger-btn" onClick={onClose}>破棄</button></div></div></div>}
       </div>
     </div>
   );

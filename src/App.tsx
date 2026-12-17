@@ -1,3 +1,4 @@
+import { useNavigation, useListState, restoredDisplay } from "./navigation";
 import { nagaraLabelNames, type NagaraLabelChange } from "./nagaraLabelLogic";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { isOffDay } from "./workdayLogic";
@@ -93,9 +94,12 @@ export default function App() {
   const [loaded, setLoaded] = useState(false);
   const [loadError, setLoadError] = useState("");
   const [now, setNow] = useState(() => new Date());
-  const [dayKey, setDayKey] = useState(() => dateKeyOf(new Date()));
-  const [viewMode, setViewMode] = useState<ViewMode>("week");
+  const initialMode = useRef(restoredDisplay("calendar.mode"));
+  const [dayKey, setDayKey] = useListState("calendar.day", () => dateKeyOf(new Date()), dateKeyOf(now));
+  const [viewMode, setViewMode] = useListState<ViewMode>("calendar.mode", "week");
   const [ruleMessage, setRuleMessage] = useState("");
+  const searchOrigin = useRef<"review" | "calendar">("calendar");
+  const settingsOrigin = useRef<"search" | "calendar">("calendar");
   const [view, setView] = useState<"calendar" | "settings" | "review" | "search">("calendar");
   // 設定を開いたときに最初に出す画面（入力シートの「記録する項目」から開くとき。v1.16.0）
   const [settingsScreen, setSettingsScreen] = useState<"home" | "items">("home");
@@ -137,7 +141,7 @@ export default function App() {
         setMarkers(mks);
         setActiveSleep(sleep);
         setSettings(st);
-        setViewMode(st.startView);
+        setViewMode(initialMode.current === "day" || initialMode.current === "week" || initialMode.current === "month" ? initialMode.current : st.startView);
         setLoaded(true);
       })
       .catch((e) => setLoadError(e instanceof Error ? e.message : "データを読み込めませんでした"));
@@ -626,6 +630,7 @@ export default function App() {
     step(dx < 0 ? 1 : -1);
   };
 
+  useNavigation(view, null, "calendar");
   const openDay = (key: string) => {
     setDayKey(key);
     setViewMode("day");
@@ -740,6 +745,7 @@ export default function App() {
           onOpenEvent={openEvent}
           onSaveSettings={handleSaveSettings}
           onOpenPerson={(name) => {
+            searchOrigin.current = "review";
             setSearchQuery({ text: name, field: "people", from: "", to: "", kind: settings.planOnly ? "plan" : "actual" });
             setView("search");
           }}
@@ -760,9 +766,10 @@ export default function App() {
           settings={settings}
           nowLocal={nowLocal}
           query={searchQuery}
-          onQuery={setSearchQuery}
-          onBack={() => setView("calendar")}
+          onQuery={setSearchQuery} backToReview={searchOrigin.current === "review"}
+          onBack={() => { setView(searchOrigin.current); searchOrigin.current = "calendar"; }}
           onEditLastItems={() => {
+            settingsOrigin.current = "search";
             setView("settings");
             // 設定画面の描画後に「前回の一覧」の節まで送る
             window.setTimeout(() => document.getElementById("last-items")?.scrollIntoView({ block: "start" }), 0);
@@ -790,7 +797,7 @@ export default function App() {
           activeSleep={activeSleep}
           ruleMessage={ruleMessage}
           initialScreen={settingsScreen}
-          onBack={() => { setRuleMessage(""); setSettingsScreen("home"); setView("calendar"); }}
+          onBack={() => { setRuleMessage(""); setSettingsScreen("home"); setView(settingsOrigin.current); settingsOrigin.current = "calendar"; }}
           onSaveSettings={handleSaveSettings}
           onRenameMarker={handleRenameMarker}
           onRenamePlaceKind={handleRenamePlaceKind}

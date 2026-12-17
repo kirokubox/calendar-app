@@ -194,7 +194,7 @@ function NameSheet({ row, names, settings, onClose, onSave, onRename }: {
       <div className="sheet" role="dialog" aria-modal="true" aria-label={`マーカーの名前：${row.label}`}>
         <div className="sheet-head">
           <h2>{row.label}</h2>
-          <div className="sheet-head-actions"><button type="button" className="text-btn" onClick={onClose}>閉じる</button></div>
+          <div className="sheet-head-actions"><button type="button" className="text-btn" data-dismiss onClick={onClose}>閉じる</button></div>
         </div>
         <label className="field-label" htmlFor="marker-rename">名前</label>
         <input id="marker-rename" className="title-input" type="text" maxLength={TEXT_MAX.short} value={label} onChange={(e) => setLabel(e.target.value)} />
@@ -284,7 +284,7 @@ function PairSheet({ pair, names, canSleep, pairs, onClose, onSave }: {
       <div className="sheet" role="dialog" aria-modal="true" aria-label="区間">
         <div className="sheet-head">
           <h2>{isNew ? "区間を足す" : "区間"}</h2>
-          <div className="sheet-head-actions"><button type="button" className="text-btn" onClick={onClose}>閉じる</button></div>
+          <div className="sheet-head-actions"><button type="button" className="text-btn" data-dismiss onClick={onClose}>閉じる</button></div>
         </div>
         <span className="field-label">始まり</span>
         <PickChips options={startOptions.map((n) => ({ value: n, label: n }))} value={start} onPick={setStart} label="始まり" />

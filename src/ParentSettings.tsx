@@ -158,7 +158,7 @@ function ParentSheet({ def, names, count, defaultMoveTo, onClose, onRename, onDe
       <div className="sheet" role="dialog" aria-modal="true" aria-label={`大分類：${def.name}`}>
         <div className="sheet-head">
           <h2>{def.name}</h2>
-          <div className="sheet-head-actions"><button type="button" className="text-btn" onClick={onClose}>閉じる</button></div>
+          <div className="sheet-head-actions"><button type="button" className="text-btn" data-dismiss onClick={onClose}>閉じる</button></div>
         </div>
         <label className="field-label" htmlFor="parent-rename">名前</label>
         <input id="parent-rename" className="title-input" type="text" maxLength={TEXT_MAX.short} value={name} disabled={askDelete} onChange={(e) => setName(e.target.value)} />

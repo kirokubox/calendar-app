@@ -36,7 +36,7 @@ function PhotoTile({ id, draft, onRemove }: { id: string; draft?: StoredPhoto; o
       {fullUrl && <img src={fullUrl} alt="" />}
       <div className="inline-actions">
         {fullUrl && <a className="secondary-btn" href={fullUrl} download={`calendar-photo-${id}.${extension}`}>写真を保存</a>}
-        <button type="button" className="secondary-btn" onClick={() => setOpen(false)}>閉じる</button>
+        <button type="button" className="secondary-btn" data-dismiss onClick={() => setOpen(false)}>閉じる</button>
       </div>
     </div>}
   </div>;

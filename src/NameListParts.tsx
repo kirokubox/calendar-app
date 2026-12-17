@@ -24,7 +24,7 @@ export function ConfirmPopup({ title, message, actions, busy }: { title: string;
         {message && <p className="hint">{message}</p>}
         <div className="confirm-popup-actions">
           {actions.map((a) => (
-            <button key={a.label} type="button" className={`secondary-btn${a.danger ? " danger-text" : ""}`} disabled={busy} onClick={a.onClick}>{a.label}</button>
+            <button key={a.label} data-dismiss={["キャンセル", "閉じる", "やめる"].includes(a.label) ? "" : undefined} type="button" className={`secondary-btn${a.danger ? " danger-text" : ""}`} disabled={busy} onClick={a.onClick}>{a.label}</button>
           ))}
         </div>
       </div>
@@ -40,7 +40,7 @@ export function PickNameSheet({ title, names, onPick, onClose }: { title: string
       <div className="sheet" role="dialog" aria-modal="true" aria-label={title}>
         <div className="sheet-head">
           <h2>{title}</h2>
-          <div className="sheet-head-actions"><button type="button" className="text-btn" onClick={onClose}>閉じる</button></div>
+          <div className="sheet-head-actions"><button type="button" className="text-btn" data-dismiss onClick={onClose}>閉じる</button></div>
         </div>
         <div className="settings-menu choice-list">
           {names.map((n) => <button key={n} type="button" className="setting-row" onClick={() => onPick(n)}><span className="setting-row-name">{n}</span></button>)}
@@ -111,7 +111,7 @@ export function NameManageSheet({ name, what, meta, names, count, removeNote, in
       <div className="sheet" role="dialog" aria-modal="true" aria-label={`${what}：${name}`}>
         <div className="sheet-head">
           <h2>{name}</h2>
-          <div className="sheet-head-actions"><button type="button" className="text-btn" onClick={onClose}>閉じる</button></div>
+          <div className="sheet-head-actions"><button type="button" className="text-btn" data-dismiss onClick={onClose}>閉じる</button></div>
         </div>
         {meta && <p className="hint">{meta}</p>}
         <label className="field-label" htmlFor={inputId}>名前</label>

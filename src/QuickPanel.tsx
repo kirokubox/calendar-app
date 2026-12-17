@@ -29,6 +29,7 @@ export default function QuickPanel({ markerCandidates, sessionCandidates, showMa
     <>
       <div className="quick-backdrop" onClick={onClose} aria-hidden="true" />
       <div className="quick-panel" role="dialog" aria-label="いまの時刻で記録">
+        <button hidden type="button" data-dismiss onClick={onClose} />
         <div className="quick-head">
           <strong>いまの時刻で記録</strong>
           <button type="button" className="text-btn small" onClick={onClose}>閉じる</button>

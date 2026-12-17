@@ -148,7 +148,7 @@ function AssignSheet({ name, kinds, value, onClose, onPick }: {
       <div className="sheet" role="dialog" aria-modal="true" aria-label={`${name}の種類`}>
         <div className="sheet-head">
           <h2>{name}</h2>
-          <div className="sheet-head-actions"><button type="button" className="text-btn" onClick={onClose}>閉じる</button></div>
+          <div className="sheet-head-actions"><button type="button" className="text-btn" data-dismiss onClick={onClose}>閉じる</button></div>
         </div>
         <span className="field-label">種類を選ぶ</span>
         <div className="pick-chips" role="radiogroup" aria-label="場所の種類">
