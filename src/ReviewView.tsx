@@ -30,7 +30,6 @@ interface Props {
   kind: PeriodKind;
   anchor: string;
   onChange: (kind: PeriodKind, anchor: string) => void;
-  onBack: () => void;
   onOpenEvent: (event: CalendarEvent) => void;
   /** 人の名前を押したとき：その人との記録を検索画面で開く */
   onOpenPerson: (name: string) => void;
@@ -40,7 +39,7 @@ interface Props {
 const KIND_LABEL: Record<PeriodKind, string> = { week: "週", month: "月", year: "年" };
 
 /** 振り返り画面：時間構成（円グラフ）・前期間との差・棒グラフ・ながら/場所・未確定の予定 */
-export default function ReviewView({ events, nagara, markers, activeSleep = null, settings, nowLocal, kind, anchor, onChange, onBack, onOpenEvent, onOpenPerson, onSaveSettings }: Props) {
+export default function ReviewView({ events, nagara, markers, activeSleep = null, settings, nowLocal, kind, anchor, onChange, onOpenEvent, onOpenPerson, onSaveSettings }: Props) {
   const [drill, setDrill] = useState<ParentCategory | null>(null);
   // 時間構成の3段目（v1.13.0）：大分類の中で押したカテゴリ（色キー）
   const [drillCat, setDrillCat] = useState<string | null>(null);
@@ -68,6 +67,7 @@ export default function ReviewView({ events, nagara, markers, activeSleep = null
   const nagaraListScroll = useRef(0);
   const overviewBody = useRef<HTMLDivElement>(null);
   const detailBody = useRef<HTMLDivElement>(null);
+  const nagaraOpened = useRef(false);
   const [nagaraPick, setNagaraPick] = useState<{ ctx: string; date: string | null } | null>(null);
 
   const period = useMemo(() => periodOf(kind, anchor, settings.weekStartDay), [kind, anchor, settings.weekStartDay]);
@@ -123,8 +123,14 @@ export default function ReviewView({ events, nagara, markers, activeSleep = null
   useEffect(() => setTrendPick(null), [trendCtx]);
   useEffect(() => setNagaraPick(null), [nagaraCtx]);
   useEffect(() => {
-    if (selectedNagara) detailBody.current?.scrollTo(0, 0);
-    else overviewBody.current?.scrollTo(0, nagaraListScroll.current);
+    if (selectedNagara) {
+      detailBody.current?.scrollTo(0, 0);
+      nagaraOpened.current = true;
+    } else if (nagaraOpened.current) {
+      // 詳細から戻ったときだけ。開いた直後は、下部タブで離れる前の位置（navigation.ts）を崩さない
+      nagaraOpened.current = false;
+      overviewBody.current?.scrollTo(0, nagaraListScroll.current);
+    }
   }, [selectedNagara?.label]);
   const trendDay = trendBars.find((d) => d.date === trendSelected);
   const nagaraDay = nagaraTrend.find((d) => d.date === nagaraSelected);
@@ -233,7 +239,6 @@ export default function ReviewView({ events, nagara, markers, activeSleep = null
     <div className="review">
       <header className="topbar">
         <div className="topbar-row">
-          <button type="button" className="text-btn" data-page-back onClick={onBack}><Icon name="arrow-left" size={18} />カレンダーへ</button>
           <h1 className="settings-title">振り返り</h1>
         </div>
         <div className="review-nav">

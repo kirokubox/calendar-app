@@ -20,8 +20,8 @@ interface Props {
   /** 検索の条件は画面を行き来しても残す */
   query: SearchQuery;
   onQuery: (q: SearchQuery) => void;
-  backToReview: boolean;
-  onBack: () => void;
+  /** 振り返りの人から開いたときだけ：振り返りへ戻る */
+  onBack: (() => void) | null;
   /** 「前回」の一覧の項目を設定画面で編集する */
   onEditLastItems: () => void;
   onOpenEvent: (e: CalendarEvent) => void;
@@ -45,7 +45,7 @@ function whenOf(h: SearchHit): string {
 }
 
 /** 検索画面：タイトル・人・場所・ながら・カテゴリ・メモを横断し、過去の記録を新しい順に、未来の予定を後ろに出す。前回日と回数も出す */
-export default function SearchView({ events, nagara, markers, settings, nowLocal, query, onQuery, backToReview, onBack, onEditLastItems, onOpenEvent, onOpenSession, onOpenMarker }: Props) {
+export default function SearchView({ events, nagara, markers, settings, nowLocal, query, onQuery, onBack, onEditLastItems, onOpenEvent, onOpenSession, onOpenMarker }: Props) {
   const [limit, setLimit] = useState(PAGE);
   const hits = useMemo(() => searchAll(events, nagara, markers, settings, query), [events, nagara, markers, settings, query]);
   const summary = useMemo(() => summarizeHits(hits, nowLocal), [hits, nowLocal]);
@@ -63,7 +63,7 @@ export default function SearchView({ events, nagara, markers, settings, nowLocal
     <div className="review">
       <header className="topbar">
         <div className="topbar-row">
-          <button type="button" className="text-btn" data-page-back onClick={onBack}><Icon name="arrow-left" size={18} />{backToReview ? "振り返りへ" : "カレンダーへ"}</button>
+          {onBack && <button type="button" className="text-btn" data-page-back onClick={onBack}><Icon name="arrow-left" size={18} />振り返りへ</button>}
           <h1 className="settings-title">検索</h1>
         </div>
         <div className="search-form">

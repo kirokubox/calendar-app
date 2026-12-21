@@ -1,6 +1,7 @@
 import { useNavigation, useListState, restoredDisplay } from "./navigation";
 import { nagaraLabelNames, type NagaraLabelChange } from "./nagaraLabelLogic";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { isOffDay } from "./workdayLogic";
 import { COLOR_KEYS, HOUR_HEIGHT, LANE_WIDTH, WEEK_HOUR_HEIGHT, defaultSettings } from "./constants";
 import {
@@ -36,6 +37,7 @@ import EventViewer from "./EventViewer";
 import { Icon } from "./Icon";
 import MarkerPins from "./MarkerPins";
 import MarkerSheet from "./MarkerSheet";
+import DayList from "./DayList";
 import MonthView from "./MonthView";
 import QuickPanel from "./QuickPanel";
 import ReviewView from "./ReviewView";
@@ -47,7 +49,9 @@ import WelcomeCard from "./WelcomeCard";
 import LegacyBanner, { LEGACY_MODE } from "./LegacyBanner";
 import type { SearchQuery } from "./searchLogic";
 import SettingsView from "./SettingsView";
+import TabBar, { type TabId } from "./TabBar";
 import WeekView from "./WeekView";
+import { settingsOriginOf, tabAction, type AppView, type SettingsOrigin } from "./viewOrigin";
 import { mergeById, settingsForRestore } from "./backup";
 import { deriveRecordItems, recordItemsOf } from "./recordItems";
 import { migratePlaceSettings, renamePlaceKind } from "./placeLogic";
@@ -98,9 +102,15 @@ export default function App() {
   const [dayKey, setDayKey] = useListState("calendar.day", () => dateKeyOf(new Date()), dateKeyOf(now));
   const [viewMode, setViewMode] = useListState<ViewMode>("calendar.mode", "week");
   const [ruleMessage, setRuleMessage] = useState("");
-  const searchOrigin = useRef<"review" | "calendar">("calendar");
-  const settingsOrigin = useRef<"search" | "calendar">("calendar");
-  const [view, setView] = useState<"calendar" | "settings" | "review" | "search">("calendar");
+  // 月表示の下の一覧と、そこから開いた日表示の戻り先（v2.9.0）
+  const [dayListOpen, setDayListOpen] = useState(false);
+  const [listOrigin, setListOrigin] = useState<string | null>(null);
+  /** 振り返りの人から開いた検索か（戻ると振り返りへ） */
+  const [searchFromReview, setSearchFromReview] = useState(false);
+  /** 振り返りの期間は、初めて開いたときだけ見ていた日に合わせ、そのあとはタブを行き来しても保つ */
+  const reviewStarted = useRef(false);
+  const settingsOrigin = useRef<SettingsOrigin>("calendar");
+  const [view, setView] = useState<AppView>("calendar");
   // 設定を開いたときに最初に出す画面（入力シートの「記録する項目」から開くとき。v1.16.0）
   const [settingsScreen, setSettingsScreen] = useState<"home" | "items">("home");
   const [reviewKind, setReviewKind] = useState<PeriodKind>("week");
@@ -199,22 +209,23 @@ export default function App() {
   const isCurrent =
     viewMode === "day" ? dayKey === todayKey
     : viewMode === "week" ? startOfWeek(dayKey, weekStartDay) === startOfWeek(todayKey, weekStartDay)
-    : startOfMonth(dayKey) === startOfMonth(todayKey);
+    : dayKey === todayKey;
 
-  // 表示・日を変えたとき・読み込み完了時・設定から戻ったときに自動スクロール（今日を含む＝現在時刻付近、他＝7:00付近）
-  useLayoutEffect(() => {
+  /** 時間軸の初めの位置：今日を含むなら現在時刻付近、ほかは7:00付近 */
+  const scrollToBase = () => {
     const el = scrollRef.current;
-    if (!el || !loaded || view !== "calendar" || viewMode === "month") return;
+    if (!el || viewMode === "month") return;
     const today = dateKeyOf(new Date());
     const includesToday = viewMode === "day" ? dayKey === today : weekKeys.includes(today);
     const hourHeight = VIEW_HOUR_HEIGHT[viewMode];
-    if (includesToday) {
-      const n = new Date();
-      const y = ((n.getHours() * 60 + n.getMinutes()) / 60) * hourHeight;
-      el.scrollTop = Math.max(0, y - el.clientHeight * 0.4);
-    } else {
-      el.scrollTop = 7 * hourHeight;
-    }
+    const n = new Date();
+    el.scrollTop = includesToday ? Math.max(0, ((n.getHours() * 60 + n.getMinutes()) / 60) * hourHeight - el.clientHeight * 0.4) : 7 * hourHeight;
+  };
+
+  // 表示・日を変えたとき・読み込み完了時・設定から戻ったときに自動スクロール（今日を含む＝現在時刻付近、他＝7:00付近）
+  useLayoutEffect(() => {
+    if (loaded && view === "calendar") scrollToBase();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dayKey, loaded, view, viewMode, weekKeys]);
 
   const linked = useMemo(() => linkedPlanIds(events), [events]);
@@ -630,10 +641,59 @@ export default function App() {
     step(dx < 0 ? 1 : -1);
   };
 
-  useNavigation(view, null, "calendar");
+  // 端末の「戻る」：振り返り・検索はカレンダーへ、月の一覧から開いた日表示は元の月と一覧へ
+  const backToMonthList = () => {
+    if (listOrigin === null) return;
+    setDayKey(listOrigin);
+    setListOrigin(null);
+    setViewMode("month");
+    setDayListOpen(true);
+  };
+  const reselect = useNavigation(
+    view,
+    view === "review" || view === "search" ? () => setView("calendar") : view === "calendar" && viewMode === "day" && listOrigin !== null ? backToMonthList : null,
+    "calendar",
+  );
   const openDay = (key: string) => {
+    setListOrigin(null);
     setDayKey(key);
     setViewMode("day");
+  };
+  const changeViewMode = (m: ViewMode) => {
+    if (m === viewMode) return;
+    // 一覧から開いた日表示で「月」を押したら、一覧を開いたまま（見ていた日で）戻る
+    setDayListOpen(m === "month" && listOrigin !== null);
+    setListOrigin(null);
+    setViewMode(m);
+  };
+  const openReview = () => {
+    if (!reviewStarted.current) setReviewAnchor(dayKey);
+    reviewStarted.current = true;
+    setView("review");
+  };
+  /** 設定を開く。どこから開いても、戻ると開く直前の画面へ（検索なら、その先の振り返りへの戻りも残る） */
+  const openSettings = () => {
+    settingsOrigin.current = settingsOriginOf(view, settingsOrigin.current);
+    setView("settings");
+  };
+  const selectTab = (id: TabId) => {
+    // 指ではダイアログの背景が受け止める。キーボードや読み上げで裏のタブを押したときのため
+    const action = tabAction(id, view, document.querySelector('[role="dialog"],[role="alertdialog"]') !== null);
+    if (action === "none") return;
+    if (action === "reselect") {
+      if (id === "review") {
+        // 内訳を何段開いていても1回で一覧へ。一覧なら先頭へ
+        if (!document.querySelector("[data-page-back]")) reselect();
+        for (let i = 0; i < 4 && document.querySelector("[data-page-back]"); i++) flushSync(reselect);
+      }
+      else if (id === "search") document.querySelector(".settings-body")?.scrollTo({ top: 0, behavior: "smooth" });
+      else if (viewMode === "month") setDayListOpen(false);
+      else scrollToBase();
+      return;
+    }
+    setSearchFromReview(false);
+    if (id === "review") openReview();
+    else setView(id);
   };
 
   if (loadError) {
@@ -714,7 +774,7 @@ export default function App() {
         }}
         onSaveSession={handleSaveSession}
         onDeleteSession={handleDeleteSession}
-        onOpenRecordItems={() => { setModal(null); setSettingsScreen("items"); setView("settings"); }}
+        onOpenRecordItems={() => { setModal(null); setSettingsScreen("items"); openSettings(); }}
         onClose={closeModal}
       />
     );
@@ -727,6 +787,8 @@ export default function App() {
       <button type="button" className="toast-btn close" aria-label="閉じる" onClick={() => setToast(null)}><Icon name="x" size={18} /></button>
     </div>
   );
+
+  const tabBar = !LEGACY_MODE && view !== "settings" && <TabBar current={view} onSelect={selectTab} />;
 
   if (view === "review") {
     return (
@@ -741,15 +803,15 @@ export default function App() {
           kind={reviewKind}
           anchor={reviewAnchor}
           onChange={(k, a) => { setReviewKind(k); setReviewAnchor(a); }}
-          onBack={() => setView("calendar")}
           onOpenEvent={openEvent}
           onSaveSettings={handleSaveSettings}
           onOpenPerson={(name) => {
-            searchOrigin.current = "review";
+            setSearchFromReview(true);
             setSearchQuery({ text: name, field: "people", from: "", to: "", kind: settings.planOnly ? "plan" : "actual" });
             setView("search");
           }}
         />
+        {tabBar}
         {modalEl}
         {toastEl}
       </div>
@@ -766,11 +828,10 @@ export default function App() {
           settings={settings}
           nowLocal={nowLocal}
           query={searchQuery}
-          onQuery={setSearchQuery} backToReview={searchOrigin.current === "review"}
-          onBack={() => { setView(searchOrigin.current); searchOrigin.current = "calendar"; }}
+          onQuery={setSearchQuery}
+          onBack={searchFromReview ? () => { setSearchFromReview(false); setView("review"); } : null}
           onEditLastItems={() => {
-            settingsOrigin.current = "search";
-            setView("settings");
+            openSettings();
             // 設定画面の描画後に「前回の一覧」の節まで送る
             window.setTimeout(() => document.getElementById("last-items")?.scrollIntoView({ block: "start" }), 0);
           }}
@@ -778,6 +839,7 @@ export default function App() {
           onOpenSession={(n) => setModal({ mode: "session", session: n })}
           onOpenMarker={(m) => setModal({ mode: "marker", marker: m })}
         />
+        {tabBar}
         {modalEl}
         {toastEl}
       </div>
@@ -846,18 +908,16 @@ export default function App() {
           <button type="button" className="icon-btn" aria-label={`次の${stepName}`} onClick={() => step(1)}><Icon name="chevron-right" /></button>
           <span className="spacer" />
           <button type="button" className="text-btn" onClick={() => setDayKey(todayKey)} disabled={isCurrent}>今日</button>
-          {!LEGACY_MODE && <button type="button" className="icon-btn" aria-label="振り返り" onClick={() => { setReviewAnchor(dayKey); setView("review"); }}><Icon name="chart" /></button>}
-          {!LEGACY_MODE && <button type="button" className="icon-btn" aria-label="設定" onClick={() => setView("settings")}><Icon name="settings" /></button>}
+          {!LEGACY_MODE && <button type="button" className="icon-btn" aria-label="設定" onClick={openSettings}><Icon name="settings" /></button>}
         </div>
         <div className="view-switch">
           <div className="segmented" role="group" aria-label="表示の切り替え">
             {VIEW_MODES.map((m) => (
-              <button key={m} type="button" className={viewMode === m ? "on" : ""} aria-pressed={viewMode === m} onClick={() => setViewMode(m)}>
+              <button key={m} type="button" className={viewMode === m ? "on" : ""} aria-pressed={viewMode === m} onClick={() => changeViewMode(m)}>
                 {VIEW_LABEL[m]}
               </button>
             ))}
           </div>
-          {!LEGACY_MODE && <button type="button" className="icon-btn search-btn" aria-label="検索" onClick={() => setView("search")}><Icon name="search" /></button>}
         </div>
       </header>
 
@@ -887,8 +947,8 @@ export default function App() {
       {loaded && !LEGACY_MODE && events.length === 0 && nagara.length === 0 && markers.length === 0 && (
         <WelcomeCard
           onAdd={onPlus}
-          onOpenReview={() => { setReviewAnchor(dayKey); setView("review"); }}
-          onOpenSettings={() => setView("settings")}
+          onOpenReview={openReview}
+          onOpenSettings={openSettings}
           planOnly={settings.planOnly === true}
         />
       )}
@@ -991,9 +1051,31 @@ export default function App() {
       )}
 
       {viewMode === "month" && (
-        <MonthView anchor={dayKey} weekStartDay={weekStartDay} events={events} linked={linked} todayKey={todayKey} onOpenDay={openDay} />
+        <MonthView
+          anchor={dayKey}
+          weekStartDay={weekStartDay}
+          events={events}
+          linked={linked}
+          todayKey={todayKey}
+          listOpen={dayListOpen}
+          planOnly={settings.planOnly === true}
+          onSelect={(key) => { setDayListOpen(key !== dayKey || !dayListOpen); setDayKey(key); }}
+        />
       )}
       </div>
+      {viewMode === "month" && dayListOpen && (
+        <DayList
+          dayKey={dayKey}
+          events={events}
+          linked={linked}
+          nowLocal={nowLocal}
+          planOnly={settings.planOnly === true}
+          onOpenEvent={openEvent}
+          onOpenDay={() => { setListOrigin(dayKey); setViewMode("day"); }}
+          onClose={() => setDayListOpen(false)}
+        />
+      )}
+      {tabBar}
 
       {!settings.planOnly && !LEGACY_MODE && <button type="button" className="fab fab-quick" aria-label="いまの時刻で記録（マーカー・同時行動・睡眠）" aria-expanded={quickOpen} onClick={() => setQuickOpen((v) => !v)}><Icon name="diamond" size={18} /></button>}
       {!LEGACY_MODE && <button type="button" className="fab" aria-label="予定・実績を追加" onClick={onPlus}><Icon name="plus" size={28} /></button>}

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import AutoGrowTextarea from "./AutoGrowTextarea";
 import { Icon } from "./Icon";
 import DateField from "./DateField";
@@ -143,6 +143,18 @@ export default function EventModal({
   const [showCancel, setShowCancel] = useState(false);
   const [cancelReason, setCancelReason] = useState("");
   const [showRevisions, setShowRevisions] = useState(false);
+  // 開いた中身が下の帯に隠れるときだけ、先頭の1件が見える分だけ送る（隠れていなければ動かさない）
+  const revisionsRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const box = revisionsRef.current;
+    const sheet = box?.closest<HTMLElement>(".sheet");
+    if (!showRevisions || !box || !sheet) return;
+    const first = box.querySelector(".revision-list li") ?? box.querySelector(".hint");
+    const bar = sheet.querySelector(".sheet-actions");
+    if (!first || !bar) return;
+    const hidden = first.getBoundingClientRect().bottom + 8 - bar.getBoundingClientRect().top;
+    if (hidden > 0) sheet.scrollTop += hidden;
+  }, [showRevisions]);
   const showSubcategory = items.subcategory || subcategory !== "";
   const showPeople = items.people || people.length > 0;
   const showPlaces = items.places || places.length > 0;
@@ -665,9 +677,9 @@ export default function EventModal({
         )}
 
         {isPlan && currentSnapshot && (
-          <div className="revisions">
-            <button type="button" className="link-btn" onClick={() => setShowRevisions((v) => !v)} aria-expanded={showRevisions}>
-              変更履歴({revisions.length})
+          <div className="revisions" ref={revisionsRef}>
+            <button type="button" className="fold-btn" onClick={() => setShowRevisions((v) => !v)} aria-expanded={showRevisions}>
+              変更履歴({revisions.length})<Icon name={showRevisions ? "chevron-up" : "chevron-down"} size={18} />
             </button>
             {showRevisions && (
               revisions.length === 0 ? <p className="hint">変更の履歴はまだありません</p> : (
