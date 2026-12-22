@@ -25,7 +25,7 @@ export default function WelcomeCard({ onAdd, onOpenReview, onOpenSettings, planO
         {!planOnly && <li>
           <div className="welcome-row">
             <span className="welcome-no" aria-hidden="true">②</span>
-            <span className="welcome-text">終わったら、予定を押して「予定どおり」で実績にする</span>
+            <span className="welcome-text">終わったら、予定を押して「実績」を選び、保存する</span>
           </div>
         </li>}
         <li>

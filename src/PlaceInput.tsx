@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { addChipValue, moveItem, recentQuickCandidates } from "./eventLogic";
 import { formatPlace, parsePlace } from "./placeLogic";
+import type { IconName } from "./Icon";
 import RowField, { SuggestButton } from "./RowField";
 import { TEXT_MAX } from "./textLimits";
 
@@ -14,13 +15,14 @@ interface Props {
   previous?: string[];
   /** 場所の種類の並び（設定「場所の種類」。v2.0.0） */
   kinds: string[];
+  icon?: IconName;
 }
 
 /**
  * 場所・移動の行（v2.1.0で入力シートの行の形にした）。押して入力しているあいだ、行の下に場所の種類と候補を出す。
  * 1件は「種類＞名前」の文字で持つ（種類だけ・名前だけでもよい）。選んだ場所は文字で並べ、押すと前後へ動かす・外すが出る（v2.3.0）。
  */
-export default function PlaceInput({ values, onChange, suggestions, fixed, listId, priority = [], previous = [], kinds }: Props) {
+export default function PlaceInput({ values, onChange, suggestions, fixed, listId, priority = [], previous = [], kinds, icon }: Props) {
   const [kind, setKind] = useState<string | null>(null);
   const [text, setText] = useState("");
   const [activeChip, setActiveChip] = useState<string | null>(null);
@@ -68,11 +70,12 @@ export default function PlaceInput({ values, onChange, suggestions, fixed, listI
     <>
       <RowField
         label="場所"
+        icon={icon}
         chips={chips}
         text={text}
         onText={setText}
         onCommit={commit}
-        placeholder={kind ? `${kind}の名前（なくてもよい）` : values.length > 0 ? "追加" : "店名・駅名など"}
+        placeholder={kind ? `${kind}の名前（なくてもよい）` : values.length > 0 ? "追加" : icon ? "場所を追加" : "店名・駅名など"}
         ariaLabel="場所・移動を追加"
         listId={listId}
         maxLength={TEXT_MAX.name}

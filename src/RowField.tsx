@@ -1,7 +1,12 @@
 import { useRef, useState, type ReactNode } from "react";
+import { Icon, type IconName } from "./Icon";
 
 interface Props {
   label: string;
+  /** 見出しの文字の代わりに出すアイコン（v3.0.0の入力画面） */
+  icon?: IconName;
+  /** アイコンのときも見出しの文字を出すか（細分類） */
+  showLabel?: boolean;
   /** 行の中に並べる選んだもの（チップ）。単独の値の欄では無し */
   chips?: ReactNode;
   text: string;
@@ -22,7 +27,7 @@ interface Props {
  * 入力シートの1行（v2.1.0。おかね感覚の入力の行と同じ形）：左に同じ大きさの見出し、右に選んだものと入力欄。
  * 欄を押して入力しているあいだだけ、行の下に候補の帯を出す。
  */
-export default function RowField({ label, chips, text, onText, onCommit, placeholder, ariaLabel, listId, maxLength, suggest, below }: Props) {
+export default function RowField({ label, icon, showLabel = false, chips, text, onText, onCommit, placeholder, ariaLabel, listId, maxLength, suggest, below }: Props) {
   const [focused, setFocused] = useState(false);
   const boxRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -30,7 +35,8 @@ export default function RowField({ label, chips, text, onText, onCommit, placeho
   return (
     <div className="entry-field" ref={boxRef}>
       <div className={`entry-row entry-chip-row${focused ? " active" : ""}`} onClick={(e) => { if (e.target === e.currentTarget) inputRef.current?.focus(); }}>
-        <span className="entry-label" onClick={() => inputRef.current?.focus()}>{label}</span>
+        {icon && <span className="entry-icon" onClick={() => inputRef.current?.focus()}><Icon name={icon} /></span>}
+        {(!icon || showLabel) && <span className="entry-label" onClick={() => inputRef.current?.focus()}>{label}</span>}
         <span className="entry-chips">
           {chips}
           <input

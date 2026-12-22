@@ -9,13 +9,14 @@ import {
   joinLocal, startOfMonth, startOfWeek, timePart, toLocal, weekDayKeys, weekendClass,
 } from "./dateUtils";
 import { bedtimeSummary, nextPlanInfo } from "./bedtimeLogic";
+import { copyRange } from "./entryDraft";
 import { displayTitle, rangeForPlusButton, rangeFromTap, type Range } from "./eventLogic";
 import { allDayEventsOn } from "./layout";
 import { markerCandidates, markersForDay, migrateMarkerLabels, migrateMarkerPairs, renameMarkerLabel } from "./markerLogic";
 import { eventDefaults } from "./migrate";
 import {
   continueRange,
-  applyCancel, applyUncancel, buildAsPlanned, buildRevision, isUnconfirmed, layoutDayWithPlans, linkedPlanIds, recordActualRange, revisionsOfPlan,
+  applyCancel, applyUncancel, asksRecurrenceScope, buildRevision, isUnconfirmed, kindChangeBlockReason, layoutDayWithPlans, linkedPlanIds, revisionsOfPlan,
   shouldRecordRevision, unlinkActuals,
 } from "./planLogic";
 import {
@@ -28,8 +29,7 @@ import {
   sessionSegmentsForDay, type NagaraDraft,
 } from "./nagaraLogic";
 import {
-  commitChanges, deleteMarker, deleteNagara, getActiveSleep, getAllEvents, getAllMarkers, getAllNagara, getAllRecurrences, getAllRevisions, getSettings,
-  newId, putMarker, putNagara, requestPersistentStorage, restoreAll, saveActiveSleep, saveMarkersAndSettings, saveRecordsAndSettings, saveSettings, type Changes,
+  commitChanges, deleteMarker, deleteNagara, loadAll, newId, onConflict, putMarker, putNagara, requestPersistentStorage, restoreAll, saveActiveSleep, saveMarkersAndSettings, saveRecordsAndSettings, saveSettings, type Changes,
 } from "./storage";
 import EventModal, { type EditScope, type ModalTab } from "./EventModal";
 import EventBlock, { eventStyle } from "./EventBlock";
@@ -48,7 +48,13 @@ import SearchView from "./SearchView";
 import WelcomeCard from "./WelcomeCard";
 import LegacyBanner, { LEGACY_MODE } from "./LegacyBanner";
 import type { SearchQuery } from "./searchLogic";
+import RuleModal from "./RuleModal";
+import SessionModal from "./SessionModal";
 import SettingsView from "./SettingsView";
+import { buildSplit, type SplitDraft } from "./splitLogic";
+import SplitView from "./SplitView";
+import StaleDialog from "./StaleDialog";
+import { ConflictError } from "./conflict";
 import TabBar, { type TabId } from "./TabBar";
 import WeekView from "./WeekView";
 import { settingsOriginOf, tabAction, type AppView, type SettingsOrigin } from "./viewOrigin";
@@ -61,9 +67,10 @@ import type { ActiveSleep, BackupFile, CalendarEvent, ColorId, Marker, Nagara, P
 
 type ViewMode = StartView;
 type ModalState =
-  | { mode: "new"; range: Range; tab: ModalTab; template?: CalendarEvent; ongoing?: boolean; keepEnd?: boolean }
+  | { mode: "new"; range: Range; tab: ModalTab; template?: CalendarEvent; ongoing?: boolean; keepEnd?: boolean; copy?: { source: CalendarEvent; date: string } }
   | { mode: "edit"; event: CalendarEvent }
   | { mode: "view"; event: CalendarEvent }
+  | { mode: "split"; event: CalendarEvent }
   | { mode: "session"; session: Nagara }
   | { mode: "marker"; marker: Marker }
   | { mode: "rule"; rule: RecurrenceRule }
@@ -122,6 +129,14 @@ export default function App() {
     if (LEGACY_MODE && m !== null && m.mode !== "view") return;
     setModalRaw(m);
   }, []);
+  const modalOpen = useRef(false);
+  modalOpen.current = modal !== null;
+  /** ほかの画面が先に保存していたので、保存をやめた */
+  const [stale, setStale] = useState(false);
+  useEffect(() => {
+    onConflict(() => setStale(true));
+    return () => onConflict(null);
+  }, []);
   const [quickOpen, setQuickOpen] = useState(false);
   const [toast, setToast] = useState<Toast | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -137,24 +152,39 @@ export default function App() {
   const todayKey = dateKeyOf(now);
   const weekStartDay = settings.weekStartDay;
 
+  const load = async () => {
+    const data = await loadAll();
+    setEvents(data.events);
+    setNagara(data.nagara);
+    setRevisions(data.revisions);
+    // 旧版のルールは既定値を補い、墓標（本人が消した日）を導出する
+    const normalized = data.recurrences.map((r) => normalizeRule(r as unknown as Record<string, unknown>, data.events));
+    migratedRuleIds.current = new Set(normalized.filter((n) => n.migrated).map((n) => n.rule.id));
+    setRecurrences(normalized.map((n) => n.rule));
+    setMarkers(data.markers);
+    setActiveSleep(data.activeSleep);
+    setSettings(data.settings);
+    return data;
+  };
+  /**
+   * 起動時の自動の保存が、同時に開いた別のタブと重なったとき：相手が済ませているので、読み直すだけにする。
+   * 入力画面を開いていたら読み直さない（開いた時点の内容との照合が効かなくなるため）
+   */
+  const reloadAfterConflict = (e: unknown) => {
+    if (!(e instanceof ConflictError)) return false;
+    if (!modalOpen.current) void load().catch(() => undefined);
+    return true;
+  };
+
   useEffect(() => {
     requestPersistentStorage();
-    Promise.all([getAllEvents(), getAllNagara(), getAllRevisions(), getAllRecurrences(), getSettings(), getAllMarkers(), getActiveSleep()])
-      .then(([evs, ng, revs, recs, st, mks, sleep]) => {
-        setEvents(evs);
-        setNagara(ng);
-        setRevisions(revs);
-        // 旧版のルールは既定値を補い、墓標（本人が消した日）を導出する
-        const normalized = recs.map((r) => normalizeRule(r as unknown as Record<string, unknown>, evs));
-        migratedRuleIds.current = new Set(normalized.filter((n) => n.migrated).map((n) => n.rule.id));
-        setRecurrences(normalized.map((n) => n.rule));
-        setMarkers(mks);
-        setActiveSleep(sleep);
-        setSettings(st);
+    load()
+      .then(({ settings: st }) => {
         setViewMode(initialMode.current === "day" || initialMode.current === "week" || initialMode.current === "month" ? initialMode.current : st.startView);
         setLoaded(true);
       })
       .catch((e) => setLoadError(e instanceof Error ? e.message : "データを読み込めませんでした"));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // 起動時に、有効な繰り返しルールの足りない予定を終了日まで作る（1回だけ）。旧形式のルールはここで保存し直す
@@ -168,7 +198,7 @@ export default function App() {
     const changes: Changes = {
       putEvents: gen.putEvents, deleteEventIds: gen.deleteEventIds, putNagara: gen.putNagara, deleteNagaraIds: gen.deleteNagaraIds, putRecurrences,
     };
-    commitChanges(changes).then(() => applyChanges(changes)).catch(() => { recurrenceDone.current = false; });
+    commitChanges(changes, true).then(() => applyChanges(changes)).catch((e) => { if (!reloadAfterConflict(e)) recurrenceDone.current = false; });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [loaded]);
 
@@ -252,17 +282,17 @@ export default function App() {
     const withPlaces = migratePlaceSettings(settings, events, nagara);
     const withItems = withPlaces.recordItems === undefined ? { ...withPlaces, recordItems: deriveRecordItems(events, nagara, markers) } : withPlaces;
     if (withItems.markerLabels !== undefined && withItems.markerPairs !== undefined) {
-      void saveSettings(withItems).then(() => setSettings(withItems)).catch(reportError);
+      void saveSettings(withItems, true).then(() => setSettings(withItems)).catch((e) => { if (!reloadAfterConflict(e)) reportError(e); });
       return;
     }
     const withLabels = withItems.markerLabels === undefined ? migrateMarkerLabels(withItems, markers) : withItems;
     const pairs = migrateMarkerPairs(withLabels, markers, new Date().toISOString());
     const next = pairs ? pairs.settings : withLabels;
     const changed = pairs ? pairs.markers : [];
-    void saveMarkersAndSettings(changed, next).then(() => {
+    void saveMarkersAndSettings(changed, next, true).then(() => {
       setSettings(next);
       if (changed.length > 0) setMarkers((prev) => mergeById(prev, changed));
-    }).catch(reportError);
+    }).catch((e) => { if (!reloadAfterConflict(e)) reportError(e); });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [loaded, settings, markers]);
   const recordItems = recordItemsOf(settings);
@@ -331,15 +361,18 @@ export default function App() {
     applyChanges(c);
   };
 
-  const handleSave = async (event: CalendarEvent, drafts: NagaraDraft[], scope: EditScope, photos: StoredPhoto[]) => {
+  const handleSave = async (event: CalendarEvent, drafts: NagaraDraft[], scope: EditScope, photos: StoredPhoto[], basePlanId: string | null) => {
     const stamp = new Date().toISOString();
     const { put, deleteIds } = buildNagaraSave(event.id, drafts, nagara, stamp, newId);
     const before = events.find((e) => e.id === event.id);
+    // 写真が消える変更・集計が崩れる変更は、画面で防いでいても保存の前で止める
+    const blocked = before ? kindChangeBlockReason(before, event.kind, events.filter((e) => e.planId === before.id).length) : null;
+    if (blocked) throw new Error(blocked);
     const putPhotos = photos.filter((p) => event.photoIds?.includes(p.id)).map((p) => ({ ...p, eventId: event.id }));
     const deletePhotoIds = (before?.photoIds ?? []).filter((id) => !event.photoIds?.includes(id));
     // 予定の内容が変わったら、変更前の状態を履歴に残す
     const putRevisions = before && shouldRecordRevision(before, event) ? [buildRevision(before, stamp, newId)] : [];
-    const rule = scope === "following" ? recurrences.find((r) => r.id === event.recurrenceId) : undefined;
+    const rule = scope === "following" && before && asksRecurrenceScope(before, event.kind) ? recurrences.find((r) => r.id === event.recurrenceId) : undefined;
     if (rule && event.recurrenceDate) {
       // この日以降：ルールを分割し、押した予定はルールに沿った予定として保存する
       const content = ruleContentFromEvent(event, drafts.filter((d) => d.start === null).map((d) => d.label));
@@ -353,7 +386,7 @@ export default function App() {
       setModal(null);
       return;
     }
-    await commit({ putEvents: [event], putNagara: put, deleteNagaraIds: deleteIds, putRevisions, putPhotos, deletePhotoIds });
+    await commit({ putEvents: [event], putNagara: put, deleteNagaraIds: deleteIds, putRevisions, putPhotos, deletePhotoIds, basePlanIds: basePlanId ? [basePlanId] : [] });
     setModal(null);
   };
 
@@ -374,12 +407,18 @@ export default function App() {
     setModal(null);
   };
 
-  /** 予定通り：同じ内容の実績（ながらも複製）を作ってリンクする */
-  const handleAsPlanned = async (plan: CalendarEvent) => {
-    const { event, nagara: copies } = buildAsPlanned(plan, nagara, new Date().toISOString(), newId);
-    await commit({ putEvents: [event], putNagara: copies });
+  /** 分割：全区間と同時行動を1回で書く。失敗したら何も変わらない */
+  const handleSplit = async (event: CalendarEvent, draft: SplitDraft) => {
+    const current = events.find((e) => e.id === event.id);
+    if (!current || current.updatedAt !== event.updatedAt) throw new Error("開いたあとに記録が変わりました。閉じて、もう一度開いてください");
+    const changes = buildSplit(current, draft, nagara, new Date().toISOString(), newId);
+    await commit(changes);
     setModal(null);
+    showToast(`${changes.putEvents.length}件に分割しました`);
   };
+
+  /** 複製：選んだ日の新しい入力を開く。保存するまで記録は作らない */
+  const openCopy = (source: CalendarEvent, date: string) => setModal({ mode: "new", range: copyRange(source, date), tab: "event", copy: { source, date } });
 
   /** キャンセル・取り消し：変更前の状態を履歴に残す */
   const handleCancelPlan = async (plan: CalendarEvent, reason: string) => {
@@ -546,8 +585,9 @@ export default function App() {
       colorId: sleepColorId(settings), kind: "actual", subcategory: title, createdAt: stamp, updatedAt: stamp,
     };
     try {
-      await commit({ putEvents: [event] });
-      await changeSleep(null);
+      // 記録と「記録中」の終わりを1回で書く。別のタブで先に起床していたら、睡眠を二重に作らない
+      await commit({ putEvents: [event], endSleep: true });
+      setActiveSleep(null);
       showToast(`${title} ${timePart(event.start)}–${timePart(event.end)} を記録`, [
         { label: "開く", run: () => { setModal({ mode: "view", event }); setToast(null); } },
       ]);
@@ -705,6 +745,7 @@ export default function App() {
   }
 
   const closeModal = () => setModal(null);
+  const openRecordItems = () => { setModal(null); setSettingsScreen("items"); openSettings(); };
   let modalEl: React.ReactNode = null;
   if (modal?.mode === "view") {
     // 閲覧中に内容が変わっても、いまの記録を出す
@@ -722,7 +763,10 @@ export default function App() {
         sessionLabels={e.allDay ? [] : sessionLabelsOverlapping(nagara, e.start, e.end, nowLocal).filter((l) => !attached.includes(l))}
         settings={settings}
         readOnly={LEGACY_MODE}
+        today={todayKey}
         onEdit={() => setModal({ mode: "edit", event: e })}
+        onCopy={(date) => openCopy(e, date)}
+        onSplit={() => setModal({ mode: "split", event: e })}
         onContinuePlan={() => {
           if (plan) setModal({ mode: "new", range: continueRange(sameplan, plan, toLocal(new Date())), tab: "event", template: plan, keepEnd: true });
         }}
@@ -741,45 +785,81 @@ export default function App() {
         onClose={closeModal}
       />
     );
+  } else if (modal?.mode === "split") {
+    modalEl = (
+      <SplitView
+        key={`split-${modal.event.id}`}
+        event={modal.event}
+        events={events}
+        nagara={nagara}
+        settings={settings}
+        today={todayKey}
+        onSplit={handleSplit}
+        onClose={() => setModal({ mode: "view", event: modal.event })}
+      />
+    );
+  } else if (modal?.mode === "session") {
+    modalEl = (
+      <SessionModal
+        key={modal.session.id}
+        session={modal.session}
+        nagara={nagara}
+        now={nowLocal}
+        onSave={handleSaveSession}
+        onDelete={handleDeleteSession}
+        onClose={closeModal}
+      />
+    );
+  } else if (modal?.mode === "rule") {
+    modalEl = (
+      <RuleModal
+        key={`rule-${modal.rule.id}`}
+        rule={modal.rule}
+        events={events}
+        nagara={nagara}
+        settings={settings}
+        now={nowLocal}
+        onSave={handleSaveRule}
+        onDelete={async (rule, deleteFuture) => { await handleDeleteRecurrence(rule, deleteFuture); setModal(null); }}
+        onOpenRecordItems={openRecordItems}
+        onClose={closeModal}
+      />
+    );
   } else if (modal) {
+    const target = modal.mode === "edit" ? modal.event : null;
+    const fresh = modal.mode === "new" ? modal : null;
     modalEl = (
       <EventModal
-        key={modal.mode === "edit" ? modal.event.id : modal.mode === "session" ? modal.session.id : modal.mode === "rule" ? `rule-${modal.rule.id}` : `new-${modal.range.start}-${modal.template?.id ?? ""}`}
-        mode={modal.mode}
-        rule={modal.mode === "rule" ? modal.rule : null}
-        occurrenceRule={modal.mode === "edit" && modal.event.recurrenceId ? recurrences.find((r) => r.id === modal.event.recurrenceId) ?? null : null}
-        onSaveRule={handleSaveRule}
-        onDeleteRule={async (rule, deleteFuture) => { await handleDeleteRecurrence(rule, deleteFuture); setModal(null); }}
-        event={modal.mode === "edit" ? modal.event : null}
-        session={modal.mode === "session" ? modal.session : null}
-        range={modal.mode === "new" ? modal.range : null}
-        initialTab={modal.mode === "new" ? modal.tab : "event"}
-        sessionOngoing={modal.mode === "new" ? modal.ongoing ?? false : false}
-        keepEnd={modal.mode === "new" ? modal.keepEnd ?? false : false}
-        template={modal.mode === "new" ? modal.template ?? null : null}
-        revisions={modal.mode === "edit" ? revisionsOfPlan(revisions, modal.event.id) : []}
-        linkedActualCount={modal.mode === "edit" ? events.filter((e) => e.planId === modal.event.id).length : 0}
-        planOfActual={modal.mode === "edit" && modal.event.planId ? events.find((e) => e.id === modal.event.planId) ?? null : null}
+        key={target ? target.id : fresh?.copy ? `copy-${fresh.copy.source.id}-${fresh.copy.date}` : `new-${fresh?.range.start}-${fresh?.template?.id ?? ""}`}
+        event={target}
+        range={fresh?.range ?? null}
+        initialTab={fresh?.tab ?? "event"}
+        sessionOngoing={fresh?.ongoing ?? false}
+        keepEnd={fresh?.keepEnd ?? false}
+        template={fresh?.template ?? null}
+        copy={fresh?.copy ?? null}
+        revisions={target ? revisionsOfPlan(revisions, target.id) : []}
+        linkedActualCount={target ? events.filter((e) => e.planId === target.id).length : 0}
+        planOfActual={target?.planId ? events.find((e) => e.id === target.planId) ?? null : null}
+        occurrenceRule={target?.recurrenceId ? recurrences.find((r) => r.id === target.recurrenceId) ?? null : null}
         events={events}
         nagara={nagara}
         settings={settings}
         now={nowLocal}
         onSave={handleSave}
         onDelete={handleDelete}
-        onAsPlanned={handleAsPlanned}
         onCancelPlan={handleCancelPlan}
         onUncancelPlan={handleUncancelPlan}
-        onRecordActual={(plan) => {
-          setModal({ mode: "new", range: recordActualRange(plan, events, toLocal(new Date())), tab: "event", template: plan });
-        }}
+        onCopy={openCopy}
         onSaveSession={handleSaveSession}
         onDeleteSession={handleDeleteSession}
-        onOpenRecordItems={() => { setModal(null); setSettingsScreen("items"); openSettings(); }}
+        onOpenRecordItems={openRecordItems}
         onClose={closeModal}
       />
     );
   }
 
+  modalEl = <>{modalEl}{stale && <StaleDialog onDismiss={() => setStale(false)} />}</>;
   const toastEl = toast && (
     <div className="toast" role="status">
       <span className="toast-text">{toast.text}</span>

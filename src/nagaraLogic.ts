@@ -116,6 +116,8 @@ export interface NagaraDraft {
   /** 両方 null＝イベント全体 */
   start: string | null;
   end: string | null;
+  /** 予定から写しただけの物（v3.0.0）。実績の時間に収める対象 */
+  fromPlan?: boolean;
 }
 
 /**

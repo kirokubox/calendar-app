@@ -65,9 +65,9 @@ export function normalizeRule(raw: Rec, events: CalendarEvent[] = []): { rule: R
   return { rule, migrated: !hasRemoved };
 }
 
-/** 保護された予定か（個別編集・実績リンク・キャンセル） */
+/** 保護された予定か（個別編集・実績リンク・キャンセル・実績に変更した記録） */
 export function isProtectedOccurrence(e: CalendarEvent, linked: Set<string>): boolean {
-  return e.status === "cancelled" || linked.has(e.id) || e.updatedAt !== e.createdAt;
+  return e.kind !== "plan" || e.status === "cancelled" || linked.has(e.id) || e.updatedAt !== e.createdAt;
 }
 
 function linkedIds(events: CalendarEvent[]): Set<string> {

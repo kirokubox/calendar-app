@@ -1,5 +1,8 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { COLOR_HEX } from "./constants";
+import CopyDialog from "./CopyDialog";
+import { KebabMenu, type MenuItem } from "./KebabMenu";
+import { canSplit } from "./splitLogic";
 import { datePart, diffMinutes, formatShortDate, timePart } from "./dateUtils";
 import { formatDelta, planActualDiff, planLabel } from "./planLogic";
 import EventPhotos from "./EventPhotos";
@@ -20,13 +23,17 @@ interface Props {
   settings: Settings;
   /** 旧URLの移行専用画面（v1.8.0）：編集・続きの記録を出さない */
   readOnly?: boolean;
+  /** 今日（YYYY-MM-DD） */
+  today: string;
   onEdit: () => void;
+  onCopy: (date: string) => void;
+  onSplit: () => void;
   /** もとの予定にひもづけたまま、続き（残業・長引いた時間）の実績を作る */
   onContinuePlan: () => void;
   onClose: () => void;
 }
 
-const KIND_LABEL = { plan: "予定", actual: "実績", unknown: "不明（Googleカレンダーから取り込み）" } as const;
+const KIND_LABEL = { plan: "予定", actual: "実績", unknown: "不明" } as const;
 
 function whenLabel(e: CalendarEvent): string {
   const startDay = datePart(e.start);
@@ -42,17 +49,21 @@ function whenLabel(e: CalendarEvent): string {
 }
 
 /** 実績・種別不明のイベントを読むだけの画面。編集は「編集」を押してから */
-export default function EventViewer({ event, plan, siblings, nagaraLabels, sessionLabels, settings, readOnly = false, onEdit, onContinuePlan, onClose }: Props) {
+export default function EventViewer({ event, plan, siblings, nagaraLabels, sessionLabels, settings, readOnly = false, today, onEdit, onCopy, onSplit, onContinuePlan, onClose }: Props) {
   const backdrop = useBackdropClose(onClose);
+  const [copying, setCopying] = useState(false);
+  const menu: MenuItem[] = readOnly ? [] : [{ label: "複製", onSelect: () => setCopying(true) }];
+  if (!readOnly && !settings.planOnly && canSplit(event)) menu.push({ label: "分割", onSelect: onSplit });
 
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") { if (copying) setCopying(false); else onClose(); } };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, [onClose]);
+  }, [copying, onClose]);
 
   const key = colorKeyOf(event);
   const diff = plan ? planActualDiff(plan, event) : null;
+  const manyActuals = (siblings?.count ?? 0) > 1;
   const row = (label: string, value: React.ReactNode) => (
     <div className="view-row">
       <span className="view-key">{label}</span>
@@ -66,6 +77,7 @@ export default function EventViewer({ event, plan, siblings, nagaraLabels, sessi
         <div className="sheet-head">
           <h2>記録の内容</h2>
           <div className="sheet-head-actions">
+            <KebabMenu items={menu} />
             <button type="button" className="text-btn" data-dismiss onClick={onClose}>閉じる</button>
           </div>
         </div>
@@ -82,7 +94,7 @@ export default function EventViewer({ event, plan, siblings, nagaraLabels, sessi
           {event.places.length > 0 && row("場所・移動", event.places.join(" → "))}
           {!settings.planOnly && nagaraLabels.length > 0 && row("同時行動", nagaraLabels.join("、"))}
           {!settings.planOnly && sessionLabels.length > 0 && row("重なっていたセッション", sessionLabels.join("、"))}
-          {row("種別", KIND_LABEL[event.kind])}
+          {row("種別", event.kind === "unknown" && event.source === "google" ? "不明（Googleカレンダーから取り込み）" : KIND_LABEL[event.kind])}
         </div>
 
         {event.memo !== "" && (
@@ -97,23 +109,24 @@ export default function EventViewer({ event, plan, siblings, nagaraLabels, sessi
           <div className="view-plan">
             <span className="field-label"><b className="badge-plan">予</b> もとは予定でした</span>
             <p className="view-plan-label">{planLabel(plan)}</p>
-            {!plan.allDay && !event.allDay && (
+            {/* 1つの予定に実績が複数あるときは、1件ずつの差は意味を持たないので件数と合計だけ */}
+            {!manyActuals && !plan.allDay && !event.allDay && (
               <div className="view-list">
                 {row("開始", `${timePart(plan.start)} → ${timePart(event.start)}（${formatDelta(diff.startDelta)}）`)}
                 {row("終了", `${timePart(plan.end)} → ${timePart(event.end)}（${formatDelta(diff.endDelta)}）`)}
                 {row("長さ", `${formatDuration(diff.planMinutes)} → ${formatDuration(diff.actualMinutes)}`)}
               </div>
             )}
-            {diff.changes.length > 0 && (
+            {!manyActuals && diff.changes.length > 0 && (
               <div className="view-list">
                 {diff.changes.map((c) => <div key={c.field}>{row(c.label, `${c.before} → ${c.after}`)}</div>)}
               </div>
             )}
-            {siblings && siblings.count > 1 && (
+            {siblings && manyActuals && (
               <p className="hint">この予定から作った実績は {siblings.count} 件、合わせて {formatDuration(siblings.minutes)}（予定は {formatDuration(diff.planMinutes)}）。</p>
             )}
             {plan.status === "cancelled" && <p className="hint">この予定は中止です{plan.cancelReason ? `（理由：${plan.cancelReason}）` : ""}。</p>}
-            {!readOnly && plan.status !== "cancelled" && !plan.allDay && !event.allDay && (
+            {!readOnly && !settings.planOnly && plan.status !== "cancelled" && !plan.allDay && !event.allDay && (
               <button type="button" className="secondary-btn" onClick={onContinuePlan}>続きを記録</button>
             )}
           </div>
@@ -122,6 +135,7 @@ export default function EventViewer({ event, plan, siblings, nagaraLabels, sessi
         {!readOnly && <div className="sheet-actions">
           <button type="button" className="primary-btn" onClick={onEdit}>編集</button>
         </div>}
+        {copying && <CopyDialog event={event} today={today} onCopy={onCopy} onDismiss={() => setCopying(false)} />}
       </div>
     </div>
   );

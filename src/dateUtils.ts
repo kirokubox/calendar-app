@@ -102,6 +102,12 @@ export function formatDayLabel(key: string): string {
   return `${d.getMonth() + 1}月${d.getDate()}日(${WEEKDAYS[d.getDay()]})`;
 }
 
+/** 例：12月21日（月）。今年でなければ年も付ける */
+export function formatFullDate(key: string, today: string): string {
+  const d = parseDateKey(key);
+  return `${key.slice(0, 4) === today.slice(0, 4) ? "" : `${d.getFullYear()}年`}${d.getMonth() + 1}月${d.getDate()}日（${WEEKDAYS[d.getDay()]}）`;
+}
+
 export function formatShortDate(key: string): string {
   const d = parseDateKey(key);
   return `${d.getMonth() + 1}/${d.getDate()}(${WEEKDAYS[d.getDay()]})`;

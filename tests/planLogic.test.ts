@@ -3,17 +3,13 @@ import test from "node:test";
 import { monthCellItems } from "../src/eventLogic.js";
 import { eventDefaults } from "../src/migrate.js";
 import {
-  applyCancel, applyUncancel, buildAsPlanned, buildRevision, continueRange, diffSnapshots, isLinkedPlan, isUnconfirmed,
+  applyCancel, applyUncancel, buildRevision, continueRange, diffSnapshots, isLinkedPlan, isUnconfirmed,
   layoutDayWithPlans, linkedPlanIds, planLabel, planVariant, recordActualRange, remainingPlanRanges, revisionsOfPlan, shouldRecordRevision, snapshotOf, unlinkActuals,
 } from "../src/planLogic.js";
-import type { CalendarEvent, Nagara } from "../src/types.js";
+import type { CalendarEvent } from "../src/types.js";
 
 function ev(id: string, title: string, start: string, end: string, extra: Partial<CalendarEvent> = {}): CalendarEvent {
   return { id, title, start, end, allDay: false, colorId: null, kind: "plan", createdAt: "2026-10-01T00:00:00.000Z", updatedAt: "2026-10-01T00:00:00.000Z", ...eventDefaults(), ...extra };
-}
-
-function ng(id: string, label: string, extra: Partial<Nagara> = {}): Nagara {
-  return { id, label, type: "nagara", eventId: null, start: null, end: null, createdAt: "2026-10-01T00:00:00.000Z", updatedAt: "2026-10-01T00:00:00.000Z", ...extra };
 }
 
 function idMaker(): () => string {
@@ -133,31 +129,6 @@ test("月表示：一部だけ実績化した予定は残りがあるため表�
   ];
   const cell = monthCellItems(events, "2026-10-08", 3, linkedPlanIds(events));
   assert.deepEqual(cell.shown.map((e) => e.id).sort(), ["a1", "p1"]);
-});
-
-test("予定通り：同内容の実績をplanId付きで作り、ながらも複製する", () => {
-  const plan = ev("p1", "めぐちゃんと散歩", "2026-10-08T10:00", "2026-10-08T11:00", {
-    colorId: "5", people: ["めぐちゃん"], places: ["公園", "カフェ"], memo: "メモ", recurrenceId: "r1", recurrenceDate: "2026-10-08",
-  });
-  const nagara = [
-    ng("n1", "YouTube", { eventId: "p1" }),
-    ng("n2", "音楽", { eventId: "p1", start: "2026-10-08T10:10", end: "2026-10-08T10:30" }),
-    ng("n3", "他のイベント", { eventId: "other" }),
-  ];
-  const { event, nagara: copies } = buildAsPlanned(plan, nagara, "2026-10-08T12:00:00.000Z", idMaker());
-  assert.equal(event.kind, "actual");
-  assert.equal(event.planId, "p1");
-  assert.notEqual(event.id, "p1");
-  assert.deepEqual([event.title, event.start, event.end, event.colorId, event.memo], [plan.title, plan.start, plan.end, "5", "メモ"]);
-  assert.deepEqual(event.people, ["めぐちゃん"]);
-  assert.deepEqual(event.places, ["公園", "カフェ"]);
-  assert.equal(event.status, "active");
-  assert.equal(event.recurrenceId, null, "繰り返しの印は実績に引き継がない");
-  assert.equal(copies.length, 2);
-  assert.ok(copies.every((c) => c.eventId === event.id && c.id !== "n1" && c.id !== "n2"));
-  assert.deepEqual(copies.map((c) => [c.label, c.start, c.end]), [["YouTube", null, null], ["音楽", "2026-10-08T10:10", "2026-10-08T10:30"]]);
-  // 元は変わらない
-  assert.equal(plan.people[0], "めぐちゃん");
 });
 
 test("履歴差分判定：対象項目が変わったときだけ、予定の変更前を残す", () => {

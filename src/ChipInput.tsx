@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { addChipValue, moveItem, recentQuickCandidates } from "./eventLogic";
-import { Icon } from "./Icon";
+import { Icon, type IconName } from "./Icon";
 import RowField, { SuggestButton } from "./RowField";
 import { TEXT_MAX } from "./textLimits";
 
@@ -75,7 +75,7 @@ export default function ChipInput({ label, values, onChange, suggestions, placeh
 }
 
 /** 入力シートの行の形のチップ欄（v2.1.0。人）。押して入力しているあいだ、行の下に最近の候補を出す */
-export function ChipRow({ label, values, onChange, suggestions, listId, priority = [], placeholder }: { label: string; values: string[]; onChange: (values: string[]) => void; suggestions: string[]; listId: string; priority?: string[]; placeholder: string }) {
+export function ChipRow({ label, icon, values, onChange, suggestions, listId, priority = [], placeholder }: { label: string; icon?: IconName; values: string[]; onChange: (values: string[]) => void; suggestions: string[]; listId: string; priority?: string[]; placeholder: string }) {
   const [text, setText] = useState("");
   const add = (value: string) => {
     onChange(addChipValue(values, value));
@@ -86,6 +86,7 @@ export function ChipRow({ label, values, onChange, suggestions, listId, priority
     <>
       <RowField
         label={label}
+        icon={icon}
         chips={values.map((v) => (
           <span key={v} className="chip">
             <span className="chip-text">{v}</span>

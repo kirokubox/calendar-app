@@ -1,9 +1,8 @@
-// 予定と実績の純粋ロジック（リンク判定・未確定判定・予定通りの複製・変更履歴）。繰り返しは recurrence.ts。
+// 予定と実績の純粋ロジック（リンク判定・未確定判定・種別の変更・変更履歴）。繰り返しは recurrence.ts。
 import { colorDisplayName } from "./colors.js";
 import { addMinutes, datePart, diffMinutes, localFromMinutes, roundTo, timePart, timeToMinutes } from "./dateUtils.js";
 import { clipRangeToDay, clipToDay, layoutColumns, segmentsForDay, type DaySegment, type PlacedSegment } from "./layout.js";
-import { eventDefaults } from "./migrate.js";
-import type { CalendarEvent, Nagara, PlanRevision, PlanSnapshot } from "./types.js";
+import type { CalendarEvent, PlanRevision, PlanSnapshot } from "./types.js";
 
 /** 実績から参照されている予定のid（planIdで指されている予定） */
 export function linkedPlanIds(events: CalendarEvent[]): Set<string> {
@@ -120,35 +119,25 @@ export function continueRange(actuals: CalendarEvent[], plan: CalendarEvent, now
   return { start, end };
 }
 
-/** 「予定通り」：予定と同じ内容の実績（planId付き）と、ながらの複製（時間つきも同じ時間で）を作る */
-export function buildAsPlanned(
-  plan: CalendarEvent,
-  planNagara: Nagara[],
-  stamp: string,
-  newId: () => string,
-): { event: CalendarEvent; nagara: Nagara[] } {
-  const id = newId();
-  const event: CalendarEvent = {
-    ...eventDefaults(),
-    id,
-    title: plan.title,
-    start: plan.start,
-    end: plan.end,
-    allDay: plan.allDay,
-    colorId: plan.colorId,
-    kind: "actual",
-    createdAt: stamp,
-    updatedAt: stamp,
-    people: [...plan.people],
-    places: [...plan.places],
-    memo: plan.memo,
-    subcategory: plan.subcategory,
-    planId: plan.id,
-  };
-  const nagara = planNagara
-    .filter((n) => n.eventId === plan.id)
-    .map((n): Nagara => ({ ...n, id: newId(), eventId: id, createdAt: stamp, updatedAt: stamp }));
-  return { event, nagara };
+/** 写真が付いた実績を予定に変えようとしたときの理由 */
+export const PHOTO_KIND_MESSAGE = "写真が付いているため、予定に変更できません。写真を外して保存すると変更できます";
+
+/**
+ * 元の1件を書き換える保存を止める理由（v3.0.0）。画面で防いでいても、保存の直前にもう一度確かめる。
+ * 写真つきの実績を予定にすると写真の置き場がなくなる。中止した予定・実績がある予定を実績にすると、集計から外れたり時間が重なったりする。
+ */
+export function kindChangeBlockReason(before: CalendarEvent, nextKind: CalendarEvent["kind"], linkedActualCount: number): string | null {
+  if (before.kind === nextKind) return null;
+  if (nextKind === "plan") return (before.photoIds?.length ?? 0) > 0 ? PHOTO_KIND_MESSAGE : null;
+  if (before.kind !== "plan") return null;
+  if (before.status === "cancelled") return "中止した予定は、実績に変更できません";
+  if (linkedActualCount > 0) return "この予定にはもう実績があるため、実績に変更できません";
+  return null;
+}
+
+/** 繰り返しの「この日以降」を聞くか：変更の前も後も予定のときだけ */
+export function asksRecurrenceScope(before: CalendarEvent, nextKind: CalendarEvent["kind"]): boolean {
+  return before.recurrenceId !== null && before.kind === "plan" && nextKind === "plan";
 }
 
 /** 予定の変更履歴の対象項目 */

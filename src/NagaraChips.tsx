@@ -2,7 +2,7 @@ import { useState } from "react";
 import { datePart, joinLocal, timePart } from "./dateUtils";
 import DateTimeRow from "./DateTimeRow";
 import { quickCandidates } from "./eventLogic";
-import { Icon } from "./Icon";
+import { Icon, type IconName } from "./Icon";
 import type { NagaraDraft } from "./nagaraLogic";
 import RowField, { SuggestButton } from "./RowField";
 import { newId } from "./storage";
@@ -20,6 +20,7 @@ interface Props {
   priority?: string[];
   /** 部分的な時間を指定できるか（繰り返しルールではイベント全体だけ） */
   allowTime?: boolean;
+  icon?: IconName;
 }
 
 /** 付けた同時行動の右に小さく出す：予定の全体か、指定した時間（v2.6.0） */
@@ -28,7 +29,7 @@ function chipWhen(d: NagaraDraft): string {
 }
 
 /** ながらの行（v2.1.0で入力シートの行の形にした）。選んだながらを押すと、行の下で時間（任意）を決められる */
-export default function NagaraChips({ drafts, onChange, suggestions, eventStart, eventEnd, fixed = [], priority = [], allowTime = true }: Props) {
+export default function NagaraChips({ drafts, onChange, suggestions, eventStart, eventEnd, fixed = [], priority = [], allowTime = true, icon }: Props) {
   const [text, setText] = useState("");
   const [selected, setSelected] = useState<string | null>(null);
 
@@ -65,11 +66,12 @@ export default function NagaraChips({ drafts, onChange, suggestions, eventStart,
     <>
       <RowField
         label="同時行動"
+        icon={icon}
         chips={chips}
         text={text}
         onText={setText}
         onCommit={add}
-        placeholder={drafts.length > 0 ? "追加" : "例：動画・音楽"}
+        placeholder={drafts.length > 0 ? "追加" : icon ? "同時行動を追加" : "例：動画・音楽"}
         ariaLabel="同時行動を追加"
         listId="nagara-label-suggestions"
         maxLength={TEXT_MAX.short}
